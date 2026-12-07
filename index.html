@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="fi">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>Luoma</title>
+
+        <!-- Otetaan tallennettu teema käyttöön heti, ettei sivu välähdä väärän värisenä -->
+        <script>
+    try {
+      const savedTheme = localStorage.getItem("luoma-theme");
+      if (savedTheme) document.documentElement.dataset.theme = savedTheme;
+    } catch (error) {}
+  </script>
+
+        <link rel="preconnect" href="https://fonts.googleapis.com">
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet"
+            href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+        <link rel="stylesheet" href="style.css">
+    </head>
+    <body>
+
+        <!-- Yläpalkki -->
+        <header class="topbar">
+            <button class="icon-button" id="menu-button" aria-label="Valikko">
+                <svg width="22" height="22" viewBox="0 0 24 24"><path
+                        d="M3 6h18M3 12h18M3 18h18" stroke="currentColor"
+                        stroke-width="2" stroke-linecap="round" /></svg>
+            </button>
+
+            <a class="logo" href="#">
+                <svg width="32" height="24" viewBox="0 0 32 24"
+                    aria-hidden="true">
+                    <rect width="32" height="24" rx="7" fill="var(--accent)" />
+                    <circle cx="16" cy="12" r="6.5" fill="none" stroke="#fff"
+                        stroke-width="2" />
+                    <path d="M14.3 9.3v5.4l4.4-2.7z" fill="#fff" />
+                </svg>
+                <span class="logo-text">Luoma</span>
+            </a>
+
+            <form class="search" id="search-form" role="search">
+                <input id="search-input" type="search" placeholder="Hae"
+                    aria-label="Hae videoita">
+                <button aria-label="Hae">
+                    <svg width="20" height="20" viewBox="0 0 24 24"><circle
+                            cx="11" cy="11" r="7" fill="none"
+                            stroke="currentColor" stroke-width="2" /><path
+                            d="M20 20l-4-4" stroke="currentColor"
+                            stroke-width="2" stroke-linecap="round" /></svg>
+                </button>
+            </form>
+
+            <div class="topbar-right">
+                <a class="upload-link" href="#lataa">
+                    <svg width="20" height="20" viewBox="0 0 24 24"><path
+                            d="M12 5v14M5 12h14" stroke="currentColor"
+                            stroke-width="2" stroke-linecap="round" /></svg>
+                    <span>Lataa</span>
+                </a>
+                <button class="icon-button" id="theme-button"
+                    aria-label="Vaihda vaalea tai tumma tila"></button>
+                <span class="account" title="Oma tili">S</span>
+            </div>
+        </header>
+
+        <div class="scrim" id="scrim"></div>
+
+        <div class="layout">
+            <!-- Sivuvalikko: script.js täyttää sisällön -->
+            <aside class="sidebar">
+                <nav class="nav" id="nav"></nav>
+            </aside>
+
+            <!-- Pääalue: script.js piirtää tähän valitun sivun -->
+            <main id="app"></main>
+        </div>
+
+        <div class="toast" id="toast" role="status"></div>
+
+        <script src="script.js"></script>
+    </body>
+</html>

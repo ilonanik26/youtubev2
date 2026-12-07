@@ -1,0 +1,1023 @@
+/* =========================================================
+   Luoma – tyylit
+   Korostusvärin voi vaihtaa muuttamalla vain --accent-arvoa.
+   ========================================================= */
+
+
+/* ---------- Värit ja teemat ---------- */
+
+:root {
+    --accent: #6c5ce7;
+}
+
+/* Vaalea teema (oletus) */
+:root {
+    color-scheme: light;
+    --bg: #ffffff;
+    --ink: #0f0f12;
+    --mute: #606070;
+    --line: #e6e6ec;
+    --card: #f2f2f6;
+    --hover: #ebebf1;
+    --top: #ffffffee;
+}
+
+/* Tumma teema, kun käyttäjä on valinnut sen */
+:root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #0f0f12;
+    --ink: #f1f1f4;
+    --mute: #a4a4b2;
+    --line: #2a2a32;
+    --card: #1d1d23;
+    --hover: #26262e;
+    --top: #0f0f12ee;
+}
+
+/* Tumma teema, kun käyttäjä ei ole valinnut ja laite on tummassa tilassa */
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme]) {
+        color-scheme: dark;
+        --bg: #0f0f12;
+        --ink: #f1f1f4;
+        --mute: #a4a4b2;
+        --line: #2a2a32;
+        --card: #1d1d23;
+        --hover: #26262e;
+        --top: #0f0f12ee;
+    }
+}
+
+
+/* ---------- Perusasetukset ---------- */
+
+* {
+    box-sizing: border-box;
+    min-width: 0;
+}
+
+html,
+body {
+    margin: 0;
+}
+
+body {
+    background: var(--bg);
+    color: var(--ink);
+    font: 15px/1.5 Inter, system-ui, sans-serif;
+    overflow-x: clip;
+}
+
+a {
+    color: inherit;
+    text-decoration: none;
+}
+
+button,
+input,
+select,
+textarea {
+    font: inherit;
+    color: inherit;
+}
+
+svg {
+    flex: none;
+}
+
+/* hidden-attribuutti piilottaa aina, vaikka elementillä olisi oma display-tyyli */
+[hidden] {
+    display: none !important;
+}
+
+:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+
+/* ---------- Otsikot ---------- */
+
+h1,
+h2,
+h3 {
+    margin: 0;
+    letter-spacing: -0.01em;
+}
+
+h1 {
+    font-size: 22px;
+    line-height: 1.25;
+    font-weight: 700;
+}
+
+h2 {
+    font-size: 18px;
+    font-weight: 700;
+}
+
+/* Videon otsikko näytetään enintään kahdella rivillä */
+h3 {
+    font-size: 15px;
+    line-height: 1.4;
+    font-weight: 600;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.page-title {
+    font-size: 28px;
+}
+
+
+/* ---------- Yläpalkki ---------- */
+
+.topbar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    height: 58px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 0 16px;
+    background: var(--top);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--line);
+}
+
+.icon-button {
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    border: 0;
+    background: none;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    color: var(--ink);
+}
+
+.icon-button:hover {
+    background: var(--hover);
+}
+
+.logo {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 800;
+    font-size: 20px;
+    letter-spacing: -0.03em;
+}
+
+.search {
+    flex: 1;
+    max-width: 620px;
+    margin: 0 auto;
+    display: flex;
+}
+
+.search input {
+    flex: 1;
+    height: 40px;
+    border: 1px solid var(--line);
+    border-right: 0;
+    border-radius: 20px 0 0 20px;
+    padding: 0 16px;
+    background: var(--bg);
+    font-size: 16px;
+}
+
+.search input:focus {
+    outline: none;
+    border-color: var(--accent);
+}
+
+.search button {
+    width: 60px;
+    height: 40px;
+    border: 1px solid var(--line);
+    border-radius: 0 20px 20px 0;
+    background: var(--card);
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+}
+
+.topbar-right {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.upload-link {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 38px;
+    padding: 0 14px;
+    border-radius: 19px;
+    background: var(--card);
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.upload-link:hover {
+    background: var(--hover);
+}
+
+.account {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: var(--accent);
+    color: #fff;
+    display: grid;
+    place-items: center;
+    font-weight: 700;
+}
+
+
+/* ---------- Sivun asettelu ja sivuvalikko ---------- */
+
+.layout {
+    display: grid;
+    grid-template-columns: 232px minmax(0, 1fr);
+}
+
+/* Pienennetty sivuvalikko (vain kuvakkeet) */
+body.sidebar-small .layout {
+    grid-template-columns: 76px minmax(0, 1fr);
+}
+
+.sidebar {
+    position: sticky;
+    top: 58px;
+    height: calc(100vh - 58px);
+    overflow-y: auto;
+    padding: 10px;
+}
+
+.nav a {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    height: 42px;
+    padding: 0 12px;
+    border-radius: 10px;
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+.nav a:hover {
+    background: var(--hover);
+}
+
+.nav a.active {
+    background: var(--card);
+    font-weight: 700;
+}
+
+.nav hr {
+    border: 0;
+    border-top: 1px solid var(--line);
+    margin: 10px 4px;
+}
+
+.nav-heading {
+    font-size: 15px;
+    font-weight: 700;
+    padding: 6px 12px;
+}
+
+.nav-note {
+    padding: 0 12px;
+}
+
+.nav-avatar {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    color: #fff;
+    font-size: 12px;
+    font-weight: 700;
+    flex: none;
+}
+
+body.sidebar-small .nav a {
+    flex-direction: column;
+    gap: 4px;
+    height: 68px;
+    justify-content: center;
+    font-size: 10px;
+    padding: 0;
+}
+
+body.sidebar-small .nav-extra {
+    display: none;
+}
+
+/* Tumma tausta mobiilivalikon takana */
+.scrim {
+    display: none;
+}
+
+main {
+    padding: 20px 32px 72px;
+}
+
+
+/* ---------- Suodatinpainikkeet ---------- */
+
+.chips {
+    display: flex;
+    gap: 10px;
+    overflow-x: auto;
+    padding: 4px 0 14px;
+    position: sticky;
+    top: 58px;
+    background: var(--bg);
+    z-index: 5;
+    scrollbar-width: none;
+}
+
+.chip {
+    flex: none;
+    height: 34px;
+    padding: 0 14px;
+    border: 1px solid var(--line);
+    border-radius: 17px;
+    background: transparent;
+    font-weight: 500;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.chip:hover {
+    background: var(--hover);
+}
+
+.chip.active {
+    background: var(--ink);
+    color: var(--bg);
+    border-color: var(--ink);
+}
+
+
+/* ---------- Videoruudukko ja videokortit ---------- */
+
+.section-head {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    margin: 8px 0 14px;
+}
+
+.section-head span {
+    color: var(--mute);
+    font-size: 14px;
+}
+
+.grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+    gap: 40px 22px;
+}
+
+.card {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.thumb {
+    position: relative;
+    aspect-ratio: 16 / 9;
+    border-radius: 14px;
+    overflow: hidden;
+    background: var(--card);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06), 0 8px 24px -12px rgba(0, 0, 0, 0.25);
+}
+
+.thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transition: transform 0.5s ease;
+}
+
+.card:hover .thumb img {
+    transform: scale(1.035);
+}
+
+.duration {
+    position: absolute;
+    right: 6px;
+    bottom: 6px;
+    background: rgba(0, 0, 0, 0.8);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 1px 5px;
+    border-radius: 4px;
+}
+
+/* AI-merkki pikkukuvan kulmassa */
+.ai-badge {
+    position: absolute;
+    left: 6px;
+    top: 6px;
+    background: rgba(0, 0, 0, 0.78);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 6px;
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.ai-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+    display: inline-block;
+}
+
+.card-info {
+    display: grid;
+    grid-template-columns: 36px minmax(0, 1fr);
+    gap: 12px;
+}
+
+.avatar {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    color: #fff;
+    font-weight: 700;
+    flex: none;
+}
+
+.meta {
+    color: var(--mute);
+    font-size: 13.5px;
+    margin-top: 3px;
+}
+
+.empty {
+    background: var(--card);
+    border-radius: 14px;
+    padding: 36px;
+    text-align: center;
+    color: var(--mute);
+}
+
+.footnote {
+    color: var(--mute);
+    font-size: 13px;
+    margin-top: 40px;
+}
+
+
+/* ---------- Katselusivu ---------- */
+
+.watch {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 400px;
+    gap: 24px;
+    max-width: 1700px;
+}
+
+.player {
+    position: relative;
+    aspect-ratio: 16 / 9;
+    background: #000;
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: 0 20px 50px -25px rgba(0, 0, 0, 0.5);
+}
+
+.player canvas,
+.player video {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    object-fit: contain;
+}
+
+.controls {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px;
+    background: linear-gradient(transparent, rgba(0, 0, 0, 0.7));
+    color: #fff;
+}
+
+.controls button {
+    background: none;
+    border: 0;
+    color: #fff;
+    width: 40px;
+    height: 40px;
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+}
+
+.progress {
+    flex: 1;
+    height: 5px;
+    background: rgba(255, 255, 255, 0.3);
+    border-radius: 9px;
+    cursor: pointer;
+    position: relative;
+}
+
+.progress-fill {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    background: var(--accent);
+    border-radius: 9px;
+}
+
+.controls time {
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.big-play {
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    width: 72px;
+    height: 72px;
+    border-radius: 50%;
+    border: 0;
+    background: rgba(0, 0, 0, 0.55);
+    color: #fff;
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+}
+
+.external {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    text-align: center;
+    color: #fff;
+    background: rgba(0, 0, 0, 0.4);
+    padding: 20px;
+}
+
+.external a {
+    background: #fff;
+    color: #111;
+    padding: 10px 18px;
+    border-radius: 20px;
+    font-weight: 700;
+}
+
+.video-title {
+    margin: 12px 0 10px;
+}
+
+.actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.channel-link {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-right: auto;
+}
+
+/* Pyöristetty painike */
+.pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 38px;
+    padding: 0 15px;
+    border-radius: 19px;
+    border: 0;
+    background: var(--card);
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.pill:hover {
+    background: var(--hover);
+}
+
+.pill.accent {
+    background: var(--accent);
+    color: #fff;
+}
+
+.pill.dark {
+    background: var(--ink);
+    color: var(--bg);
+}
+
+.ai-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    font-weight: 700;
+    padding: 3px 9px;
+    border-radius: 6px;
+    background: var(--card);
+}
+
+.description {
+    background: var(--card);
+    border-radius: 12px;
+    padding: 12px 14px;
+    margin-top: 12px;
+}
+
+.description p {
+    margin: 4px 0;
+}
+
+.description-head {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    font-weight: 600;
+}
+
+.description-head .ai-label {
+    background: var(--bg);
+}
+
+.tip-box {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 12px;
+    padding: 12px 14px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+}
+
+.tip-box b {
+    margin-right: auto;
+}
+
+.recommendations {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.rec-item {
+    display: grid;
+    grid-template-columns: 168px minmax(0, 1fr);
+    gap: 10px;
+}
+
+.rec-item .thumb {
+    border-radius: 8px;
+}
+
+.rec-item h3 {
+    font-size: 14px;
+}
+
+
+/* ---------- Kanavasivu ---------- */
+
+.banner {
+    height: 150px;
+    border-radius: 14px;
+    margin-bottom: 18px;
+}
+
+.channel-head {
+    display: flex;
+    gap: 18px;
+    align-items: center;
+    flex-wrap: wrap;
+    margin-bottom: 22px;
+}
+
+.channel-head .avatar {
+    width: 96px;
+    height: 96px;
+    font-size: 40px;
+}
+
+.channel-head h1 {
+    font-size: 30px;
+}
+
+.channel-text {
+    flex: 1;
+}
+
+.channel-text p {
+    margin: 6px 0 0;
+}
+
+
+/* ---------- Latauslomake ---------- */
+
+.form {
+    max-width: 680px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.form label {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-weight: 600;
+}
+
+.form input[type="text"],
+.form input[type="url"],
+.form select,
+.form textarea {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 10px 12px;
+    font-size: 16px;
+    background: var(--bg);
+    font-weight: 400;
+}
+
+.form textarea {
+    min-height: 90px;
+    resize: vertical;
+}
+
+.source-choice {
+    display: flex;
+    gap: 8px;
+}
+
+.hint {
+    font-weight: 400;
+    font-size: 13px;
+    color: var(--mute);
+}
+
+.form .check {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 10px;
+    font-weight: 400;
+}
+
+.check input {
+    width: 20px;
+    height: 20px;
+    margin: 1px 0 0;
+    flex: none;
+    accent-color: var(--accent);
+}
+
+.drop {
+    border: 2px dashed var(--line);
+    border-radius: 12px;
+    padding: 18px;
+    text-align: center;
+}
+
+.error {
+    color: #d93025;
+    font-weight: 600;
+    margin: 0;
+}
+
+
+/* ---------- Ansiot-sivu ---------- */
+
+.intro {
+    margin-bottom: 18px;
+}
+
+.boxes {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 16px;
+    margin: 18px 0 26px;
+}
+
+.box {
+    background: var(--card);
+    border-radius: 12px;
+    padding: 16px;
+}
+
+.box p {
+    margin: 6px 0 0;
+}
+
+.box.pool {
+    background: var(--accent);
+    color: #fff;
+}
+
+.pool-amount {
+    font-size: 40px;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    line-height: 1.1;
+}
+
+.table-wrap {
+    overflow-x: auto;
+    margin-top: 10px;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+th,
+td {
+    text-align: right;
+    padding: 10px 8px;
+    border-bottom: 1px solid var(--line);
+    white-space: nowrap;
+}
+
+th:first-child,
+td:first-child {
+    text-align: left;
+}
+
+th {
+    font-size: 13px;
+    color: var(--mute);
+    font-weight: 600;
+}
+
+.bar {
+    height: 5px;
+    background: var(--card);
+    border-radius: 9px;
+    margin-top: 5px;
+    overflow: hidden;
+}
+
+.bar-fill {
+    display: block;
+    height: 100%;
+    background: var(--accent);
+}
+
+
+/* ---------- Säännöt-sivu ---------- */
+
+.rules {
+    max-width: 760px;
+    padding-left: 22px;
+}
+
+.rules li {
+    margin-bottom: 12px;
+}
+
+
+/* ---------- Ilmoitus ruudun alareunassa ---------- */
+
+.toast {
+    position: fixed;
+    left: 24px;
+    bottom: 24px;
+    transform: translateY(140px);
+    background: var(--ink);
+    color: var(--bg);
+    padding: 12px 18px;
+    border-radius: 10px;
+    font-weight: 600;
+    transition: transform 0.25s;
+    z-index: 40;
+    max-width: calc(100% - 48px);
+}
+
+.toast.show {
+    transform: none;
+}
+
+
+/* ---------- Kapeat näytöt ---------- */
+
+@media (max-width: 1100px) {
+    .watch {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+@media (max-width: 800px) {
+
+    .layout,
+    body.sidebar-small .layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    /* Mobiilissa sivuvalikko liukuu esiin vasemmalta */
+    .sidebar {
+        position: fixed;
+        left: 0;
+        top: 58px;
+        z-index: 30;
+        width: 240px;
+        background: var(--bg);
+        transform: translateX(-100%);
+        transition: transform 0.2s;
+        border-right: 1px solid var(--line);
+    }
+
+    body.sidebar-open .sidebar {
+        transform: none;
+    }
+
+    body.sidebar-open .scrim {
+        display: block;
+        position: fixed;
+        inset: 58px 0 0;
+        background: rgba(0, 0, 0, 0.4);
+        z-index: 25;
+    }
+
+    main {
+        padding: 12px 14px 60px;
+    }
+
+    .upload-link span,
+    .logo-text {
+        display: none;
+    }
+}
+
+@media (max-width: 560px) {
+    .search button {
+        width: 46px;
+    }
+
+    .account {
+        display: none;
+    }
+
+    .topbar {
+        gap: 6px;
+        padding: 0 8px;
+    }
+
+    .section-head {
+        flex-direction: column;
+        gap: 2px;
+    }
+
+    .grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .rec-item {
+        grid-template-columns: 140px minmax(0, 1fr);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    * {
+        transition: none !important;
+    }
+}
