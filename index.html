@@ -5,7 +5,8 @@
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <title>Luoma</title>
 
-        <!-- Otetaan tallennettu teema käyttöön heti, ettei sivu välähdä väärän värisenä -->
+        <!-- Otetaan tallennettu teema käyttöön heti, ettei sivu välähdä väärän värisenä.
+       Staattiset tekstit käännetään script.js:ssä (data-i18n-merkinnät). -->
         <script>
     try {
       const savedTheme = localStorage.getItem("luoma-theme");
@@ -27,7 +28,7 @@
             <!-- Yläpalkki -->
             <header class="topbar">
                 <button class="icon-button" id="menu-button"
-                    aria-label="Valikko">
+                    aria-label="Valikko" data-i18n-aria="Valikko">
                     <svg width="22" height="22" viewBox="0 0 24 24"><path
                             d="M3 6h18M3 12h18M3 18h18" stroke="currentColor"
                             stroke-width="2" stroke-linecap="round" /></svg>
@@ -47,8 +48,9 @@
 
                 <form class="search" id="search-form" role="search">
                     <input id="search-input" type="search" placeholder="Hae"
-                        aria-label="Hae videoita">
-                    <button aria-label="Hae">
+                        aria-label="Hae videoita" data-i18n-placeholder="Hae"
+                        data-i18n-aria="Hae videoita">
+                    <button aria-label="Hae" data-i18n-aria="Hae">
                         <svg width="20" height="20" viewBox="0 0 24 24"><circle
                                 cx="11" cy="11" r="7" fill="none"
                                 stroke="currentColor" stroke-width="2" /><path
@@ -62,27 +64,36 @@
                         <svg width="20" height="20" viewBox="0 0 24 24"><path
                                 d="M12 5v14M5 12h14" stroke="currentColor"
                                 stroke-width="2" stroke-linecap="round" /></svg>
-                        <span>Lataa</span>
+                        <span data-i18n>Lataa</span>
                     </a>
+                    <!-- Kielivalitsin: valinta muistetaan samalla tavalla kuin teema -->
+                    <select class="language-select" id="language-select"
+                        aria-label="Kieli" data-i18n-aria="Kieli">
+                        <option value="fi">FI</option>
+                        <option value="en">EN</option>
+                    </select>
                     <button class="icon-button" id="theme-button"
-                        aria-label="Vaihda vaalea tai tumma tila"></button>
+                        aria-label="Vaihda vaalea tai tumma tila"
+                        data-i18n-aria="Vaihda vaalea tai tumma tila"></button>
 
                     <!-- Näkyy, kun käyttäjä ei ole kirjautunut -->
-                    <button class="pill dark"
-                        id="login-button">Kirjaudu</button>
+                    <button class="pill dark" id="login-button"
+                        data-i18n>Kirjaudu</button>
 
                     <!-- Näkyy, kun käyttäjä on kirjautunut -->
                     <div class="account-wrap" id="account-wrap" hidden>
                         <button class="account" id="account-button"
-                            aria-label="Oma tili"
+                            aria-label="Oma tili" data-i18n-aria="Oma tili"
                             aria-expanded="false"></button>
                         <div class="account-menu" id="account-menu" hidden>
                             <div class="account-name" id="account-name"></div>
                             <div class="account-email meta"
                                 id="account-email"></div>
-                            <a href="#" id="my-channel-link">Oma kanava</a>
-                            <a href="#profiili">Muokkaa profiilia</a>
-                            <button id="logout-button">Kirjaudu ulos</button>
+                            <a href="#" id="my-channel-link" data-i18n>Oma
+                                kanava</a>
+                            <a href="#profiili" data-i18n>Muokkaa profiilia</a>
+                            <button id="logout-button" data-i18n>Kirjaudu
+                                ulos</button>
                         </div>
                     </div>
                 </div>
@@ -109,7 +120,7 @@
             <div class="modal" role="dialog" aria-modal="true"
                 aria-labelledby="auth-title">
                 <button class="icon-button modal-close" id="auth-close"
-                    aria-label="Sulje">
+                    aria-label="Sulje" data-i18n-aria="Sulje">
                     <svg width="20" height="20" viewBox="0 0 24 24"><path
                             d="M6 6l12 12M18 6L6 18" stroke="currentColor"
                             stroke-width="2" stroke-linecap="round" /></svg>
@@ -118,20 +129,54 @@
 
                 <div class="auth-tabs">
                     <button type="button" class="chip active"
-                        data-auth-mode="login">Kirjaudu</button>
-                    <button type="button" class="chip"
-                        data-auth-mode="signup">Luo tili</button>
+                        data-auth-mode="login" data-i18n>Kirjaudu</button>
+                    <button type="button" class="chip" data-auth-mode="signup"
+                        data-i18n>Luo tili</button>
                 </div>
 
                 <form class="form" id="auth-form" novalidate>
-                    <label id="auth-channel-field" hidden>Kanavasi nimi<input
+                    <label id="auth-channel-field" hidden><span
+                            data-i18n>Kanavasi nimi</span><input
                             id="auth-channel" type="text" maxlength="40"
                             autocomplete="nickname"></label>
-                    <label>Sähköposti<input id="auth-email" type="email"
+                    <label><span data-i18n>Sähköposti</span><input
+                            id="auth-email" type="email"
                             autocomplete="email"></label>
-                    <label>Salasana<input id="auth-password" type="password"
-                            autocomplete="current-password"
-                            minlength="6"></label>
+                    <label><span data-i18n>Salasana</span>
+                        <span class="password-wrap">
+                            <input id="auth-password" type="password"
+                                autocomplete="current-password" minlength="8">
+                            <button type="button" class="password-toggle"
+                                id="password-toggle"
+                                aria-label="Näytä salasana">Näytä</button>
+                        </span>
+                    </label>
+
+                    <!-- Salasanan vaatimukset: näkyvät vain tiliä luodessa ja päivittyvät kirjoittaessa -->
+                    <ul class="password-rules" id="password-rules" hidden>
+                        <li data-rule="length" data-i18n>Vähintään 8
+                            merkkiä</li>
+                        <li data-rule="lower" data-i18n>Pieni kirjain (a–z)</li>
+                        <li data-rule="upper" data-i18n>Iso kirjain (A–Z)</li>
+                        <li data-rule="number" data-i18n>Numero (0–9)</li>
+                        <li data-rule="symbol" data-i18n>Erikoismerkki (! ?
+                            #)</li>
+                    </ul>
+
+                    <!-- Hyväksynnät: näkyvät vain tiliä luodessa -->
+                    <div class="signup-checks" id="signup-checks" hidden>
+                        <label class="check">
+                            <input type="checkbox" id="auth-terms">
+                            <span data-i18n-html>Hyväksyn <a href="#saannot"
+                                    target="_blank" rel="noopener">säännöt</a>
+                                ja <a href="#tietosuoja" target="_blank"
+                                    rel="noopener">tietosuojaselosteen</a>.</span>
+                        </label>
+                        <label class="check">
+                            <input type="checkbox" id="auth-age">
+                            <span data-i18n>Olen vähintään 14-vuotias.</span>
+                        </label>
+                    </div>
                     <p class="error" id="auth-error" hidden></p>
                     <p class="notice" id="auth-notice" hidden></p>
                     <button class="pill accent auth-submit" id="auth-submit"
