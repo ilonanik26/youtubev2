@@ -6,46 +6,40 @@
 
 /* ---------- Värit ja teemat ---------- */
 
+/* Tumma teema (oletus) */
 :root {
-    --accent: #6c5ce7;
-}
-
-/* Vaalea teema (oletus) */
-:root {
-    color-scheme: light;
-    --bg: #ffffff;
-    --ink: #0f0f12;
-    --mute: #606070;
-    --line: #e6e6ec;
-    --card: #f2f2f6;
-    --hover: #ebebf1;
-    --top: #ffffffee;
-}
-
-/* Tumma teema, kun käyttäjä on valinnut sen */
-:root[data-theme="dark"] {
     color-scheme: dark;
-    --bg: #0f0f12;
-    --ink: #f1f1f4;
-    --mute: #a4a4b2;
-    --line: #2a2a32;
-    --card: #1d1d23;
-    --hover: #26262e;
-    --top: #0f0f12ee;
+    --accent: #b49cff;
+    --on-accent: #1a1033;
+    --bg: #0c0a14;
+    --ink: #f3f0fa;
+    --mute: #a29cb8;
+    --line: rgba(255, 255, 255, 0.08);
+    --card: #1b1728;
+    --hover: #262036;
+    --active: rgba(180, 156, 255, 0.14);
+    --panel: rgba(24, 20, 37, 0.72);
+    --top: rgba(12, 10, 20, 0.65);
+    --glow-1: rgba(124, 92, 240, 0.30);
+    --glow-2: rgba(70, 60, 200, 0.20);
 }
 
-/* Tumma teema, kun käyttäjä ei ole valinnut ja laite on tummassa tilassa */
-@media (prefers-color-scheme: dark) {
-    :root:not([data-theme]) {
-        color-scheme: dark;
-        --bg: #0f0f12;
-        --ink: #f1f1f4;
-        --mute: #a4a4b2;
-        --line: #2a2a32;
-        --card: #1d1d23;
-        --hover: #26262e;
-        --top: #0f0f12ee;
-    }
+/* Vaalea teema, kun käyttäjä on valinnut sen */
+:root[data-theme="light"] {
+    color-scheme: light;
+    --accent: #7c5cf0;
+    --on-accent: #ffffff;
+    --bg: #f6f4fb;
+    --ink: #17131f;
+    --mute: #6b6580;
+    --line: #e6e1f0;
+    --card: #eeeaf6;
+    --hover: #e4def0;
+    --active: rgba(124, 92, 240, 0.10);
+    --panel: rgba(255, 255, 255, 0.82);
+    --top: rgba(246, 244, 251, 0.75);
+    --glow-1: rgba(124, 92, 240, 0.16);
+    --glow-2: rgba(90, 140, 255, 0.10);
 }
 
 
@@ -61,8 +55,14 @@ body {
     margin: 0;
 }
 
+/* Violetti hehku taustalla */
 body {
-    background: var(--bg);
+    background:
+        radial-gradient(1100px 600px at 12% -10%, var(--glow-1), transparent 60%),
+        radial-gradient(900px 520px at 100% 0%, var(--glow-2), transparent 60%),
+        var(--bg);
+    background-attachment: fixed;
+    min-height: 100vh;
     color: var(--ink);
     font: 15px/1.5 Inter, system-ui, sans-serif;
     overflow-x: clip;
@@ -112,7 +112,7 @@ h1 {
 }
 
 h2 {
-    font-size: 18px;
+    font-size: 20px;
     font-weight: 700;
 }
 
@@ -138,14 +138,13 @@ h3 {
     position: sticky;
     top: 0;
     z-index: 20;
-    height: 58px;
+    height: 70px;
     display: flex;
     align-items: center;
     gap: 12px;
-    padding: 0 16px;
+    padding: 0 24px 0 20px;
     background: var(--top);
-    backdrop-filter: blur(10px);
-    border-bottom: 1px solid var(--line);
+    backdrop-filter: blur(14px);
 }
 
 .icon-button {
@@ -186,8 +185,8 @@ h3 {
     border: 1px solid var(--line);
     border-right: 0;
     border-radius: 20px 0 0 20px;
-    padding: 0 16px;
-    background: var(--bg);
+    padding: 0 18px;
+    background: var(--panel);
     font-size: 16px;
 }
 
@@ -201,7 +200,8 @@ h3 {
     height: 40px;
     border: 1px solid var(--line);
     border-radius: 0 20px 20px 0;
-    background: var(--card);
+    background: var(--panel);
+    color: var(--mute);
     cursor: pointer;
     display: grid;
     place-items: center;
@@ -234,7 +234,7 @@ h3 {
     height: 34px;
     border-radius: 50%;
     background: var(--accent);
-    color: #fff;
+    color: var(--on-accent);
     display: grid;
     place-items: center;
     font-weight: 700;
@@ -245,20 +245,27 @@ h3 {
 
 .layout {
     display: grid;
-    grid-template-columns: 232px minmax(0, 1fr);
+    grid-template-columns: 240px minmax(0, 1fr);
+    gap: 8px;
+    padding: 0 16px;
 }
 
 /* Pienennetty sivuvalikko (vain kuvakkeet) */
 body.sidebar-small .layout {
-    grid-template-columns: 76px minmax(0, 1fr);
+    grid-template-columns: 84px minmax(0, 1fr);
 }
 
 .sidebar {
     position: sticky;
-    top: 58px;
-    height: calc(100vh - 58px);
+    top: 78px;
+    height: calc(100vh - 94px);
     overflow-y: auto;
-    padding: 10px;
+    padding: 12px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 22px;
+    backdrop-filter: blur(14px);
+    scrollbar-width: thin;
 }
 
 .nav a {
@@ -277,8 +284,21 @@ body.sidebar-small .layout {
 }
 
 .nav a.active {
-    background: var(--card);
+    background: var(--active);
     font-weight: 700;
+}
+
+.nav a.active svg {
+    color: var(--accent);
+}
+
+.nav a {
+    color: var(--mute);
+}
+
+.nav a.active,
+.nav a:hover {
+    color: var(--ink);
 }
 
 .nav hr {
@@ -328,7 +348,7 @@ body.sidebar-small .nav-extra {
 }
 
 main {
-    padding: 20px 32px 72px;
+    padding: 8px 24px 72px;
 }
 
 
@@ -338,11 +358,7 @@ main {
     display: flex;
     gap: 10px;
     overflow-x: auto;
-    padding: 4px 0 14px;
-    position: sticky;
-    top: 58px;
-    background: var(--bg);
-    z-index: 5;
+    padding: 4px 0 18px;
     scrollbar-width: none;
 }
 
@@ -363,9 +379,9 @@ main {
 }
 
 .chip.active {
-    background: var(--ink);
-    color: var(--bg);
-    border-color: var(--ink);
+    background: var(--accent);
+    color: var(--on-accent);
+    border-color: var(--accent);
 }
 
 
@@ -398,7 +414,7 @@ main {
 .thumb {
     position: relative;
     aspect-ratio: 16 / 9;
-    border-radius: 14px;
+    border-radius: 16px;
     overflow: hidden;
     background: var(--card);
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06), 0 8px 24px -12px rgba(0, 0, 0, 0.25);
@@ -639,12 +655,16 @@ main {
 
 .pill.accent {
     background: var(--accent);
-    color: #fff;
+    color: var(--on-accent);
+}
+
+.pill.accent:hover {
+    filter: brightness(1.08);
 }
 
 .pill.dark {
-    background: var(--ink);
-    color: var(--bg);
+    background: var(--accent);
+    color: var(--on-accent);
 }
 
 .ai-label {
@@ -852,7 +872,7 @@ main {
 
 .box.pool {
     background: var(--accent);
-    color: #fff;
+    color: var(--on-accent);
 }
 
 .pool-amount {
@@ -1060,6 +1080,109 @@ th {
 }
 
 
+/* ---------- Etusivun nostovideo ---------- */
+
+.hero {
+    position: relative;
+    display: flex;
+    align-items: flex-end;
+    min-height: 340px;
+    aspect-ratio: 21 / 8;
+    margin-bottom: 28px;
+    border-radius: 26px;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    color: #fff;
+    box-shadow: 0 24px 60px -30px rgba(60, 30, 140, 0.6);
+}
+
+.hero-image {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+/* Tummennus vasemmalle ja alas, jotta teksti erottuu */
+.hero::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background:
+        linear-gradient(90deg, rgba(10, 8, 22, 0.92) 0%, rgba(10, 8, 22, 0.6) 42%, transparent 75%),
+        linear-gradient(0deg, rgba(10, 8, 22, 0.55), transparent 55%);
+}
+
+.hero-content {
+    position: relative;
+    z-index: 1;
+    max-width: 540px;
+    padding: 36px 40px;
+}
+
+.hero-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 5px 12px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.14);
+    backdrop-filter: blur(8px);
+    font-size: 12.5px;
+    font-weight: 600;
+}
+
+.hero-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 18px;
+}
+
+.hero-chips span {
+    padding: 3px 11px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    font-size: 12.5px;
+    font-weight: 500;
+}
+
+.hero h1 {
+    font-size: clamp(28px, 3.6vw, 44px);
+    line-height: 1.08;
+    letter-spacing: -0.02em;
+    margin: 12px 0 10px;
+}
+
+.hero p {
+    margin: 0;
+    color: rgba(255, 255, 255, 0.78);
+}
+
+.hero-actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 22px;
+}
+
+.hero-actions .pill {
+    height: 44px;
+    padding: 0 20px;
+    border-radius: 14px;
+}
+
+.pill.glass {
+    background: rgba(255, 255, 255, 0.14);
+    color: #fff;
+    backdrop-filter: blur(8px);
+}
+
+.pill.glass:hover {
+    background: rgba(255, 255, 255, 0.22);
+}
+
+
 /* ---------- Kapeat näytöt ---------- */
 
 @media (max-width: 1100px) {
@@ -1078,14 +1201,17 @@ th {
     /* Mobiilissa sivuvalikko liukuu esiin vasemmalta */
     .sidebar {
         position: fixed;
-        left: 0;
-        top: 58px;
+        left: 12px;
+        top: 78px;
         z-index: 30;
-        width: 240px;
-        background: var(--bg);
-        transform: translateX(-100%);
+        width: 250px;
+        background: var(--card);
+        transform: translateX(calc(-100% - 24px));
         transition: transform 0.2s;
-        border-right: 1px solid var(--line);
+    }
+
+    .layout {
+        padding: 0;
     }
 
     body.sidebar-open .sidebar {
@@ -1095,7 +1221,7 @@ th {
     body.sidebar-open .scrim {
         display: block;
         position: fixed;
-        inset: 58px 0 0;
+        inset: 70px 0 0;
         background: rgba(0, 0, 0, 0.4);
         z-index: 25;
     }
@@ -1141,5 +1267,17 @@ th {
 @media (prefers-reduced-motion: reduce) {
     * {
         transition: none !important;
+    }
+}
+
+@media (max-width: 700px) {
+    .hero {
+        aspect-ratio: auto;
+        min-height: 320px;
+        border-radius: 20px;
+    }
+
+    .hero-content {
+        padding: 22px;
     }
 }

@@ -476,6 +476,20 @@
         return thumbnailCache[seed];
     }
 
+    // Isompi kuva etusivun nostovideolle, jotta se pysyy tarkkana
+    const heroImageCache = {};
+
+    function getHeroImage(seed) {
+        if (!heroImageCache[seed]) {
+            const canvas = document.createElement("canvas");
+            canvas.width = 1400;
+            canvas.height = 600;
+            drawScene(canvas, seed, 3);
+            heroImageCache[seed] = canvas.toDataURL("image/jpeg", 0.86);
+        }
+        return heroImageCache[seed];
+    }
+
 
     /* ---------- Suositukset ja ansiot ---------- */
 
@@ -566,6 +580,27 @@
       </a>`;
     }
 
+    function heroHtml(video) {
+        const creator = getCreator(video.creator);
+        return `
+      <section class="hero">
+        <img class="hero-image" src="${getHeroImage(video.seed)}" alt="">
+        <div class="hero-content">
+          <span class="hero-tag"><span class="ai-dot"></span>Nyt nousussa</span>
+          <div class="hero-chips">
+            <span>AI · ${escapeHtml(video.tool)}</span>
+            <span>${escapeHtml(creator.name)}</span>
+          </div>
+          <h1>${escapeHtml(video.title)}</h1>
+          ${video.description ? `<p>${escapeHtml(video.description)}</p>` : ""}
+          <div class="hero-actions">
+            <a class="pill accent" href="#v-${escapeHtml(video.id)}">${ICONS.play} Katso nyt</a>
+            <a class="pill glass" href="#c-${escapeHtml(video.creator)}">Kanava</a>
+          </div>
+        </div>
+      </section>`;
+    }
+
     function filterChipsHtml() {
         const usedTools = TOOLS.filter(tool => state.videos.some(video => video.tool === tool));
         const options = ["Kaikki", ...usedTools];
@@ -583,8 +618,7 @@
 
     function getCurrentTheme() {
         const chosen = document.documentElement.dataset.theme;
-        if (chosen) return chosen;
-        return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        return chosen || "dark";   // tumma on oletus
     }
 
     function updateThemeButton() {
@@ -794,7 +828,7 @@
         });
     }
 
-    function renderVideoList(title, subtitle, videos, emptyMessage) {
+    function renderVideoList(title, subtitle, videos, emptyMessage, featured) {
         const visible = applyFilters(videos);
         const isFiltering = state.searchText || state.toolFilter !== "Kaikki";
 
@@ -806,6 +840,7 @@
 
         app.innerHTML = `
       ${errorNote}
+      ${featured ? heroHtml(featured) : ""}
       ${filterChipsHtml()}
       <div class="section-head"><h2>${escapeHtml(title)}</h2><span>${escapeHtml(subtitle)}</span></div>
       ${content}
@@ -824,7 +859,9 @@
         if (state.searchText) {
             renderVideoList("Hakutulokset: " + state.searchText, "", sorted, "Ei vielä videoita.");
         } else {
-            renderVideoList("Suosittua sinulle", "Tilaamiesi kanavien ja suosion mukaan", sorted, "Ei vielä videoita.");
+            // Nostovideo näytetään vain, kun mitään ei ole suodatettu
+            const featured = state.toolFilter === "Kaikki" ? sorted[0] : null;
+            renderVideoList("Suosittua sinulle", "Tilaamiesi kanavien ja suosion mukaan", sorted, "Ei vielä videoita.", featured);
         }
     }
 
