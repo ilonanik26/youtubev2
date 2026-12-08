@@ -300,6 +300,13 @@
         if (message.includes("invalid login")) return "Sähköposti tai salasana on väärin.";
         if (message.includes("email not confirmed")) return "Vahvista ensin sähköpostisi. Linkki lähetettiin sinulle.";
         if (message.includes("already registered")) return "Tällä sähköpostilla on jo tili. Kirjaudu sisään.";
+        if (message.includes("should contain")) {
+            return "Salasanassa pitää olla pieni kirjain, iso kirjain, numero" +
+                (message.includes("!@#") ? " ja erikoismerkki (esim. ! tai ?)." : ".");
+        }
+        if (message.includes("weak") || message.includes("pwned") || message.includes("easy to guess")) {
+            return "Salasana on liian helppo arvata tai se on löytynyt tietovuodosta. Keksi toinen.";
+        }
         if (message.includes("password")) return "Salasana ei kelpaa. Käytä vähintään " + MIN_PASSWORD_LENGTH + " merkkiä.";
         if (message.includes("rate limit")) return "Liian monta yritystä. Odota hetki ja yritä uudelleen.";
         return "Jokin meni vikaan. Yritä uudelleen.";

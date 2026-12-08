@@ -27,6 +27,7 @@
     --glow-3: rgba(168, 85, 247, 0.28);
     --glow-warm: rgba(251, 160, 90, 0.16);
     --edge: rgba(255, 255, 255, 0.14);
+    --warn: #f5b971;
     --gradient-text: linear-gradient(90deg, #e2d6ff, #b49cff 45%, #f0abfc);
 }
 
@@ -51,6 +52,7 @@
     --glow-3: rgba(216, 180, 254, 0.40);
     --glow-warm: rgba(251, 191, 120, 0.28);
     --edge: rgba(255, 255, 255, 0.9);
+    --warn: #b45309;
     --gradient-text: linear-gradient(90deg, #7c5cf0, #a855f7 55%, #c026d3);
 }
 
@@ -909,7 +911,7 @@ main {
 }
 
 .error {
-    color: #d93025;
+    color: var(--warn);
     font-weight: 600;
     margin: 0;
 }
