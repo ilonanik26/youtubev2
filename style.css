@@ -1241,6 +1241,65 @@ th {
     text-underline-offset: 2px;
 }
 
+/* Latauslomake: tiedosto tai linkki */
+.upload-mode {
+    display: flex;
+    gap: 10px;
+}
+
+.drop-zone {
+    position: relative;
+    display: grid !important;
+    place-items: center;
+    min-height: 180px;
+    padding: 20px;
+    border: 2px dashed var(--line);
+    border-radius: 18px;
+    background: var(--card);
+    text-align: center;
+    cursor: pointer;
+    overflow: hidden;
+    transition: border-color 0.2s, background 0.2s;
+}
+
+.drop-zone:hover,
+.drop-zone.dragging {
+    border-color: var(--accent);
+    background: var(--active);
+}
+
+/* Varsinainen tiedostokenttä on näkymätön, koko alue toimii painikkeena */
+.drop-zone input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+}
+
+.drop-text {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    pointer-events: none;
+}
+
+.drop-preview {
+    max-width: 100%;
+    max-height: 240px;
+    border-radius: 12px;
+    pointer-events: none;
+}
+
+.upload-progress {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.upload-progress .bar {
+    width: 100%;
+}
+
 /* Tekstilinkin näköinen painike (esim. Unohtuiko salasana?) */
 .link-button {
     align-self: flex-start;

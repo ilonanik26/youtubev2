@@ -242,7 +242,6 @@
 
             // Lataus
             "Kirjaudu sisään ladataksesi videoita.": "Log in to upload videos.",
-            "Tee video valitsemallasi tekoälytyökalulla, julkaise se esimerkiksi työkalun omassa palvelussa ja lisää tähän linkki. Oman videotiedoston lataus tulee seuraavassa vaiheessa.": "Make a video with the AI tool of your choice, publish it for example on the tool's own service and add the link here. Uploading your own video file comes in the next step.",
             "Videon osoite": "Video link",
             "Otsikko": "Title",
             "Kuvaus": "Description",
@@ -260,6 +259,18 @@
             "Vahvista molemmat kohdat ennen julkaisua.": "Please confirm both points before publishing.",
             "Julkaisu epäonnistui. Yritä uudelleen.": "Publishing failed. Please try again.",
             "Video julkaistu!": "Video published!",
+            "Tee video valitsemallasi tekoälytyökalulla ja lataa valmis tiedosto tähän. Voit myös lisätä linkin videoon, joka on jo julkaistu muualla.": "Make a video with the AI tool of your choice and upload the finished file here. You can also add a link to a video already published elsewhere.",
+            "Videotiedosto": "Video file",
+            "Linkki": "Link",
+            "Valitse video tai raahaa se tähän": "Choose a video or drag it here",
+            "MP4, WebM tai MOV, enintään {size} Mt": "MP4, WebM or MOV, up to {size} MB",
+            "Tiedoston pitää olla MP4-, WebM- tai MOV-video.": "The file must be an MP4, WebM or MOV video.",
+            "Video on liian suuri. Enimmäiskoko on {size} Mt.": "The video is too large. The maximum size is {size} MB.",
+            "Videota ei voitu lukea. Kokeile toista tiedostoa.": "Could not read the video. Try another file.",
+            "Valitse ladattava video.": "Please choose a video to upload.",
+            "Ladataan videota… {percent} %": "Uploading video… {percent}%",
+            "Tallennetaan pikkukuvaa…": "Saving thumbnail…",
+            "Videon lataus epäonnistui. Tarkista yhteys ja yritä uudelleen.": "Uploading the video failed. Check your connection and try again.",
 
             // Virheilmoitukset
             "Tietojen haku epäonnistui. Tarkista Supabase-asetukset ja että SQL-koodi on ajettu.": "Loading data failed. Check the Supabase settings and that the SQL code has been run.",
@@ -494,6 +505,8 @@
             creator: row.creator_id,
             kind: row.kind,
             url: row.url,
+            storagePath: row.storage_path,
+            thumbnail: row.thumbnail_url,
             seed: row.seed,
             duration: row.duration,
             views: row.views,
@@ -899,6 +912,11 @@
     }
 
     // Isompi kuva etusivun nostovideolle, jotta se pysyy tarkkana
+    // Oikealla videolla on oma pikkukuva, esimerkeillä piirretty maisema
+    function thumbnailSrc(video) {
+        return video.thumbnail || getThumbnail(video.seed);
+    }
+
     const heroImageCache = {};
 
     function getHeroImage(seed) {
@@ -985,7 +1003,7 @@
         return `
       <a class="card" href="#v-${escapeHtml(video.id)}">
         <div class="thumb">
-          <img src="${getThumbnail(video.seed)}" alt="" loading="lazy">
+          <img src="${escapeHtml(thumbnailSrc(video))}" alt="" loading="lazy">
           ${aiBadgeHtml(video)}
           ${durationHtml(video)}
         </div>
@@ -1031,7 +1049,7 @@
         const creator = getCreator(video.creator);
         return `
       <section class="hero">
-        <img class="hero-image" src="${getHeroImage(video.seed)}" alt="">
+        <img class="hero-image" src="${escapeHtml(video.thumbnail || getHeroImage(video.seed))}" alt="">
         <div class="hero-content">
           <span class="hero-tag"><span class="ai-dot"></span>${t("Nyt nousussa")}</span>
           <div class="hero-chips">
@@ -1260,9 +1278,23 @@
         };
     }
 
+    // Ladattu videotiedosto: selaimen oma soitin
+    function mountFilePlayer(container, video) {
+        container.innerHTML = `<video controls playsinline preload="metadata" controlslist="nodownload"></video>`;
+        const element = container.querySelector("video");
+        element.src = video.url;
+        if (video.thumbnail) element.poster = video.thumbnail;
+        element.addEventListener("play", () => addView(video), { once: true });
+        stopCurrentPlayer = () => element.pause();
+    }
+
     function mountPlayer(container, video) {
         stopCurrentPlayer();
-        mountAnimatedPlayer(container, video);
+        if (video.kind === "file") {
+            mountFilePlayer(container, video);
+        } else {
+            mountAnimatedPlayer(container, video);
+        }
     }
 
 
@@ -1458,6 +1490,7 @@
             showToast(t("Videota ei voitu poistaa."));
             return;
         }
+        if (video.storagePath) await removeStoredFiles(video);
         state.videos = state.videos.filter(other => other.id !== video.id);
         showToast(t("Video poistettu."));
         window.location.hash = "";
@@ -1481,7 +1514,7 @@
         return `
       <a class="rec-item" href="#v-${escapeHtml(video.id)}">
         <div class="thumb">
-          <img src="${getThumbnail(video.seed)}" alt="" loading="lazy">
+          <img src="${escapeHtml(thumbnailSrc(video))}" alt="" loading="lazy">
           ${durationHtml(video)}
         </div>
         <div>
@@ -1654,7 +1687,7 @@
     function renderProfilePage() {
         if (!state.user) {
             app.innerHTML = `<div class="empty">${t("Kirjaudu sisään muokataksesi profiilia.")}</div>`;
-            openAuthModal("login");
+            if (!state.loading) openAuthModal("login");   // ei avata ennen kuin kirjautuminen on tarkistettu
             return;
         }
 
@@ -1722,6 +1755,13 @@
         }
 
         button.disabled = true;
+
+        // Poistetaan ensin kaikki omat tiedostot tallennustilasta
+        const { data: files } = await db.storage.from(STORAGE_BUCKET).list(state.user.id, { limit: 1000 });
+        if (files && files.length) {
+            await db.storage.from(STORAGE_BUCKET).remove(files.map(file => `${state.user.id}/${file.name}`));
+        }
+
         const { error } = await db.rpc("delete_own_account");
         if (error) {
             console.error(error);
@@ -1827,23 +1867,49 @@
 
 
     /* ---------- Latauslomake ----------
-       Vaiheessa 1 video lisätään linkkinä. Oma tiedosto tulee vaiheessa 2. */
+       Tekijä voi ladata oman videotiedoston (Supabase Storage) tai lisätä linkin.
+       Tiedosto menee käyttäjän omaan kansioon: videos/<käyttäjän tunnus>/<videon tunnus>.mp4 */
+
+    const MAX_FILE_MB = 50;   // Supabasen ilmaisen tason enimmäiskoko yhdelle tiedostolle
+    const VIDEO_TYPES = { "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov" };
+    const STORAGE_BUCKET = "videos";
+
+    // Valitun tiedoston tiedot: tiedosto, kesto ja pikkukuva
+    let selectedFile = null;
 
     function renderUploadPage() {
         if (!state.user) {
             app.innerHTML = `<div class="empty">${t("Kirjaudu sisään ladataksesi videoita.")}</div>`;
-            openAuthModal("login");
+            if (!state.loading) openAuthModal("login");   // ei avata ennen kuin kirjautuminen on tarkistettu
             return;
         }
 
+        selectedFile = null;
         const toolOptions = TOOLS.map(tool => `<option value="${escapeHtml(tool)}">${escapeHtml(t(tool))}</option>`).join("");
 
         app.innerHTML = `
       <h1 class="page-title">${t("Lataa")} <span class="gradient-text">video</span></h1>
-      <p class="meta intro">${t("Tee video valitsemallasi tekoälytyökalulla, julkaise se esimerkiksi työkalun omassa palvelussa ja lisää tähän linkki. Oman videotiedoston lataus tulee seuraavassa vaiheessa.")}</p>
+      <p class="meta intro">${t("Tee video valitsemallasi tekoälytyökalulla ja lataa valmis tiedosto tähän. Voit myös lisätä linkin videoon, joka on jo julkaistu muualla.")}</p>
 
       <form class="form" id="upload-form" novalidate>
-        <label>${t("Videon osoite")}<input id="url-input" type="url" placeholder="https://…"></label>
+        <div class="upload-mode" role="group">
+          <button type="button" class="chip active" data-upload-mode="file">${t("Videotiedosto")}</button>
+          <button type="button" class="chip" data-upload-mode="link">${t("Linkki")}</button>
+        </div>
+
+        <div id="file-fields">
+          <label class="drop-zone" id="drop-zone">
+            <input id="file-input" type="file" accept="${Object.keys(VIDEO_TYPES).join(",")}">
+            <span class="drop-text" id="drop-text">
+              <b>${t("Valitse video tai raahaa se tähän")}</b>
+              <span class="hint">${t("MP4, WebM tai MOV, enintään {size} Mt", { size: MAX_FILE_MB })}</span>
+            </span>
+            <img class="drop-preview" id="drop-preview" alt="" hidden>
+          </label>
+        </div>
+
+        <label id="link-fields" hidden>${t("Videon osoite")}<input id="url-input" type="url" placeholder="https://…"></label>
+
         <label>${t("Otsikko")}<input id="title-input" type="text" maxlength="90"></label>
         <label>${t("Kuvaus")}<textarea id="description-input" maxlength="600"></textarea></label>
         <label>${t("Millä tekoälytyökalulla video tehtiin?")}
@@ -1855,11 +1921,103 @@
         <label class="check"><input type="checkbox" id="no-real-people">${t("Videossa ei esiinny tunnistettavia oikeita ihmisiä ilman heidän lupaansa.")}</label>
         <label class="check"><input type="checkbox" id="has-rights">${t("Minulla on oikeus julkaista tämä video.")}</label>
 
+        <div class="upload-progress" id="upload-progress" hidden>
+          <div class="bar"><b class="bar-fill" id="upload-bar"></b></div>
+          <span class="meta" id="upload-status"></span>
+        </div>
         <p class="error" id="form-error" hidden></p>
         <div><button class="pill accent" id="publish-button" type="submit">${t("Julkaise")}</button></div>
       </form>`;
 
+        app.querySelectorAll("[data-upload-mode]").forEach(button => {
+            button.addEventListener("click", () => setUploadMode(button.dataset.uploadMode));
+        });
+        document.getElementById("file-input").addEventListener("change", event => chooseFile(event.target.files[0]));
+        setupDropZone();
         document.getElementById("upload-form").addEventListener("submit", publishVideo);
+    }
+
+    function getUploadMode() {
+        return document.getElementById("link-fields").hidden ? "file" : "link";
+    }
+
+    function setUploadMode(mode) {
+        document.getElementById("file-fields").hidden = mode !== "file";
+        document.getElementById("link-fields").hidden = mode !== "link";
+        app.querySelectorAll("[data-upload-mode]").forEach(button => {
+            button.classList.toggle("active", button.dataset.uploadMode === mode);
+        });
+        showFormError("");
+    }
+
+    function setupDropZone() {
+        const zone = document.getElementById("drop-zone");
+        zone.addEventListener("dragover", event => {
+            event.preventDefault();
+            zone.classList.add("dragging");
+        });
+        zone.addEventListener("dragleave", () => zone.classList.remove("dragging"));
+        zone.addEventListener("drop", event => {
+            event.preventDefault();
+            zone.classList.remove("dragging");
+            chooseFile(event.dataTransfer.files[0]);
+        });
+    }
+
+    // Tarkistaa tiedoston ja tekee siitä pikkukuvan ja keston ennen latausta
+    async function chooseFile(file) {
+        selectedFile = null;
+        const preview = document.getElementById("drop-preview");
+        const text = document.getElementById("drop-text");
+        preview.hidden = true;
+        text.hidden = false;
+        if (!file) return;
+
+        if (!VIDEO_TYPES[file.type]) return showFormError(t("Tiedoston pitää olla MP4-, WebM- tai MOV-video."));
+        if (file.size > MAX_FILE_MB * 1024 * 1024) return showFormError(t("Video on liian suuri. Enimmäiskoko on {size} Mt.", { size: MAX_FILE_MB }));
+        showFormError("");
+
+        try {
+            const info = await readVideoInfo(file);
+            selectedFile = { file: file, duration: info.duration, thumbnail: info.thumbnail };
+            preview.src = URL.createObjectURL(info.thumbnail);
+            preview.hidden = false;
+            text.hidden = true;
+            const titleInput = document.getElementById("title-input");
+            if (!titleInput.value) titleInput.value = file.name.replace(/\.[^.]+$/, "").slice(0, 90);
+        } catch (error) {
+            console.error(error);
+            showFormError(t("Videota ei voitu lukea. Kokeile toista tiedostoa."));
+        }
+    }
+
+    // Avaa videon piilossa, lukee keston ja ottaa kuvan noin sekunnin kohdalta
+    function readVideoInfo(file) {
+        return new Promise((resolve, reject) => {
+            const url = URL.createObjectURL(file);
+            const video = document.createElement("video");
+            video.muted = true;
+            video.playsInline = true;
+            video.preload = "auto";
+            video.src = url;
+
+            video.addEventListener("error", () => reject(new Error("video error")));
+            video.addEventListener("loadedmetadata", () => {
+                video.currentTime = Math.min(1, (video.duration || 0) / 3);
+            });
+            video.addEventListener("seeked", () => {
+                const canvas = document.createElement("canvas");
+                const width = 640;
+                canvas.width = width;
+                canvas.height = Math.round(width * (video.videoHeight || 9) / (video.videoWidth || 16));
+                canvas.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height);
+                canvas.toBlob(blob => {
+                    URL.revokeObjectURL(url);
+                    if (blob) resolve({ duration: video.duration, thumbnail: blob });
+                    else reject(new Error("thumbnail failed"));
+                }, "image/jpeg", 0.85);
+            }, { once: true });
+        });
     }
 
     function showFormError(message) {
@@ -1868,18 +2026,78 @@
         errorElement.textContent = message || "";
     }
 
+    function showUploadProgress(percent, status) {
+        document.getElementById("upload-progress").hidden = false;
+        document.getElementById("upload-bar").style.width = percent + "%";
+        document.getElementById("upload-status").textContent = status;
+    }
+
     function validateUpload(form) {
-        if (!/^https:\/\/\S+$/.test(form.url)) return t("Anna https-alkuinen osoite.");
+        if (form.mode === "file" && !selectedFile) return t("Valitse ladattava video.");
+        if (form.mode === "link" && !/^https:\/\/\S+$/.test(form.url)) return t("Anna https-alkuinen osoite.");
         if (!form.title) return t("Anna videolle otsikko.");
         if (!form.tool) return t("Kerro, millä työkalulla video tehtiin.");
         if (!form.noRealPeople || !form.hasRights) return t("Vahvista molemmat kohdat ennen julkaisua.");
         return "";
     }
 
+    // Lataa tiedoston suoraan Supabaseen, jotta edistymisen voi näyttää prosentteina
+    async function uploadWithProgress(path, file, onProgress) {
+        const { data } = await db.auth.getSession();
+        const token = data.session ? data.session.access_token : "";
+
+        return new Promise((resolve, reject) => {
+            const request = new XMLHttpRequest();
+            request.open("POST", `${SUPABASE_URL}/storage/v1/object/${STORAGE_BUCKET}/${path}`);
+            request.setRequestHeader("Authorization", "Bearer " + token);
+            request.setRequestHeader("apikey", SUPABASE_KEY);
+            request.setRequestHeader("Content-Type", file.type);
+            request.setRequestHeader("x-upsert", "false");
+            request.upload.addEventListener("progress", event => {
+                if (event.lengthComputable) onProgress(Math.round(event.loaded / event.total * 100));
+            });
+            request.addEventListener("load", () => {
+                if (request.status >= 200 && request.status < 300) resolve();
+                else reject(new Error("upload failed: " + request.status + " " + request.responseText));
+            });
+            request.addEventListener("error", () => reject(new Error("network error")));
+            request.send(file);
+        });
+    }
+
+    function publicUrl(path) {
+        return db.storage.from(STORAGE_BUCKET).getPublicUrl(path).data.publicUrl;
+    }
+
+    // Lataa videon ja pikkukuvan. Palauttaa tietokantaan tallennettavat kentät.
+    async function uploadSelectedFile() {
+        const videoId = crypto.randomUUID();
+        const folder = state.user.id;
+        const videoPath = `${folder}/${videoId}.${VIDEO_TYPES[selectedFile.file.type]}`;
+        const thumbnailPath = `${folder}/${videoId}.jpg`;
+
+        await uploadWithProgress(videoPath, selectedFile.file, percent => {
+            showUploadProgress(percent, t("Ladataan videota… {percent} %", { percent: percent }));
+        });
+
+        showUploadProgress(100, t("Tallennetaan pikkukuvaa…"));
+        const { error } = await db.storage.from(STORAGE_BUCKET).upload(thumbnailPath, selectedFile.thumbnail, { contentType: "image/jpeg" });
+        if (error) console.error(error);   // pikkukuva ei ole pakollinen
+
+        return {
+            kind: "file",
+            url: publicUrl(videoPath),
+            storage_path: videoPath,
+            thumbnail_url: error ? null : publicUrl(thumbnailPath),
+            duration: Math.round(selectedFile.duration || 0)
+        };
+    }
+
     async function publishVideo(event) {
         event.preventDefault();
 
         const form = {
+            mode: getUploadMode(),
             url: document.getElementById("url-input").value.trim(),
             title: document.getElementById("title-input").value.trim(),
             description: document.getElementById("description-input").value.trim(),
@@ -1897,6 +2115,17 @@
         publishButton.disabled = true;
         publishButton.textContent = t("Julkaistaan…");
 
+        let media = { kind: "link", url: form.url };
+        try {
+            if (form.mode === "file") media = await uploadSelectedFile();
+        } catch (uploadError) {
+            console.error(uploadError);
+            showFormError(t("Videon lataus epäonnistui. Tarkista yhteys ja yritä uudelleen."));
+            publishButton.disabled = false;
+            publishButton.textContent = t("Julkaise");
+            return;
+        }
+
         const { data, error: saveError } = await db
             .from("videos")
             .insert({
@@ -1905,15 +2134,15 @@
                 description: form.description,
                 prompt: form.prompt,
                 tool: form.tool,
-                kind: "link",
-                url: form.url,
-                seed: Math.floor(Math.random() * 900) + 10
+                seed: Math.floor(Math.random() * 900) + 10,
+                ...media
             })
             .select("*, likes(count)")
             .single();
 
         if (saveError) {
             console.error(saveError);
+            if (media.storage_path) await removeStoredFiles({ storagePath: media.storage_path, thumbnail: media.thumbnail_url });
             showFormError(t("Julkaisu epäonnistui. Yritä uudelleen."));
             publishButton.disabled = false;
             publishButton.textContent = t("Julkaise");
@@ -1923,6 +2152,15 @@
         state.videos.unshift(videoFromRow(data));
         showToast(t("Video julkaistu!"));
         window.location.hash = "v-" + data.id;
+    }
+
+    // Poistaa videon tiedostot tallennustilasta (video ja pikkukuva)
+    async function removeStoredFiles(video) {
+        const marker = `/storage/v1/object/public/${STORAGE_BUCKET}/`;
+        const paths = [video.storagePath];
+        if (video.thumbnail && video.thumbnail.includes(marker)) paths.push(video.thumbnail.split(marker)[1]);
+        const { error } = await db.storage.from(STORAGE_BUCKET).remove(paths.filter(Boolean));
+        if (error) console.error(error);
     }
 
 
@@ -2075,3 +2313,4 @@
 
     start();
 })();
+
