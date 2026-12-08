@@ -580,6 +580,31 @@
       </a>`;
     }
 
+    // Otsikon viimeinen sana näytetään liukuvärillä
+    function accentLastWordHtml(text) {
+        const words = String(text).trim().split(" ");
+        if (words.length < 2) return `<span class="gradient-text">${escapeHtml(text)}</span>`;
+        const last = words.pop();
+        return `${escapeHtml(words.join(" "))} <span class="gradient-text">${escapeHtml(last)}</span>`;
+    }
+
+    function statsHtml() {
+        const totalViews = state.videos.reduce((sum, video) => sum + video.views, 0);
+        const creatorCount = new Set(state.videos.map(video => video.creator)).size;
+        const items = [
+            { icon: ICONS.play, value: formatCount(state.videos.length), label: "AI-videota" },
+            { icon: ICONS.subscriptions, value: formatCount(creatorCount), label: "Tekijää" },
+            { icon: ICONS.fire, value: formatCount(totalViews), label: "Katselua" },
+            { icon: ICONS.money, value: formatEuros(MONTHLY_POOL).replace(",00", ""), label: "Kuukauden potti" }
+        ];
+        const itemsHtml = items.map(item => `
+      <div class="stat">
+        <span class="stat-icon">${item.icon}</span>
+        <div><div class="stat-value">${item.value}</div><div class="stat-label">${item.label}</div></div>
+      </div>`).join("");
+        return `<section class="stats">${itemsHtml}</section>`;
+    }
+
     function heroHtml(video) {
         const creator = getCreator(video.creator);
         return `
@@ -591,7 +616,7 @@
             <span>AI · ${escapeHtml(video.tool)}</span>
             <span>${escapeHtml(creator.name)}</span>
           </div>
-          <h1>${escapeHtml(video.title)}</h1>
+          <h1>${accentLastWordHtml(video.title)}</h1>
           ${video.description ? `<p>${escapeHtml(video.description)}</p>` : ""}
           <div class="hero-actions">
             <a class="pill accent" href="#v-${escapeHtml(video.id)}">${ICONS.play} Katso nyt</a>
@@ -840,9 +865,9 @@
 
         app.innerHTML = `
       ${errorNote}
-      ${featured ? heroHtml(featured) : ""}
+      ${featured ? heroHtml(featured) + statsHtml() : ""}
       ${filterChipsHtml()}
-      <div class="section-head"><h2>${escapeHtml(title)}</h2><span>${escapeHtml(subtitle)}</span></div>
+      <div class="section-head"><h2>${accentLastWordHtml(title)}</h2><span>${escapeHtml(subtitle)}</span></div>
       ${content}
       <p class="footnote">Kaikki videot on tehty tekoälyllä, ja jokaisessa näkyy käytetty työkalu. Esimerkiksi merkityt kanavat ovat keksittyjä.</p>`;
 
@@ -1191,7 +1216,7 @@
         const profile = getCreator(state.user.id);
 
         app.innerHTML = `
-      <h1 class="page-title">Oma profiili</h1>
+      <h1 class="page-title">Oma <span class="gradient-text">profiili</span></h1>
       <p class="meta intro">Kanavan nimi ja kuvaus näkyvät kaikille. Sähköpostiosoitteesi ei näy muille.</p>
 
       <form class="form" id="profile-form" novalidate>
@@ -1256,7 +1281,7 @@
       </tr>`).join("");
 
         app.innerHTML = `
-      <h1 class="page-title">Näin tekijät ansaitsevat</h1>
+      <h1 class="page-title">Näin tekijät <span class="gradient-text">ansaitsevat</span></h1>
       <p class="meta">Demo: luvut ovat kuvitteellisia, eikä oikeaa rahaa liiku vielä.</p>
 
       <div class="boxes">
@@ -1291,7 +1316,7 @@
 
     function renderRulesPage() {
         app.innerHTML = `
-      <h1 class="page-title">Säännöt</h1>
+      <h1 class="page-title gradient-text">Säännöt</h1>
       <p class="meta intro">Tekoälyvideot ovat tervetulleita, kun ne on merkitty rehellisesti eivätkä ne vahingoita ketään.</p>
       <ol class="rules">
         <li><b>Jokainen video merkitään tekoälyn tekemäksi.</b> Merkintää ei voi poistaa, ja latauksessa kerrotaan käytetty työkalu.</li>
@@ -1317,7 +1342,7 @@
         const toolOptions = TOOLS.map(tool => `<option>${escapeHtml(tool)}</option>`).join("");
 
         app.innerHTML = `
-      <h1 class="page-title">Lataa video</h1>
+      <h1 class="page-title">Lataa <span class="gradient-text">video</span></h1>
       <p class="meta intro">Tee video valitsemallasi tekoälytyökalulla, julkaise se esimerkiksi työkalun omassa palvelussa ja lisää tähän linkki. Oman videotiedoston lataus tulee seuraavassa vaiheessa.</p>
 
       <form class="form" id="upload-form" novalidate>

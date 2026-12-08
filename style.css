@@ -6,40 +6,52 @@
 
 /* ---------- Värit ja teemat ---------- */
 
-/* Tumma teema (oletus) */
+/* Tumma lasiteema (oletus) */
 :root {
     color-scheme: dark;
     --accent: #b49cff;
     --on-accent: #1a1033;
-    --bg: #0c0a14;
+    --bg: #07050f;
     --ink: #f3f0fa;
-    --mute: #a29cb8;
-    --line: rgba(255, 255, 255, 0.08);
-    --card: #1b1728;
-    --hover: #262036;
-    --active: rgba(180, 156, 255, 0.14);
-    --panel: rgba(24, 20, 37, 0.72);
-    --top: rgba(12, 10, 20, 0.65);
-    --glow-1: rgba(124, 92, 240, 0.30);
-    --glow-2: rgba(70, 60, 200, 0.20);
+    --mute: #a9a2c2;
+    --line: rgba(255, 255, 255, 0.09);
+    --card: rgba(255, 255, 255, 0.06);
+    --hover: rgba(255, 255, 255, 0.11);
+    --active: rgba(180, 156, 255, 0.16);
+    --panel: rgba(255, 255, 255, 0.045);
+    --solid: #15111f;
+    --top: rgba(14, 10, 26, 0.55);
+    --shell: rgba(12, 9, 24, 0.55);
+    --glow-1: rgba(124, 58, 237, 0.55);
+    --glow-2: rgba(59, 47, 200, 0.45);
+    --glow-3: rgba(168, 85, 247, 0.28);
+    --glow-warm: rgba(251, 160, 90, 0.16);
+    --edge: rgba(255, 255, 255, 0.14);
+    --gradient-text: linear-gradient(90deg, #e2d6ff, #b49cff 45%, #f0abfc);
 }
 
-/* Vaalea teema, kun käyttäjä on valinnut sen */
+/* Vaalea lasiteema, kun käyttäjä on valinnut sen */
 :root[data-theme="light"] {
     color-scheme: light;
     --accent: #7c5cf0;
     --on-accent: #ffffff;
-    --bg: #f6f4fb;
+    --bg: #efeaff;
     --ink: #17131f;
-    --mute: #6b6580;
-    --line: #e6e1f0;
-    --card: #eeeaf6;
-    --hover: #e4def0;
-    --active: rgba(124, 92, 240, 0.10);
-    --panel: rgba(255, 255, 255, 0.82);
-    --top: rgba(246, 244, 251, 0.75);
-    --glow-1: rgba(124, 92, 240, 0.16);
-    --glow-2: rgba(90, 140, 255, 0.10);
+    --mute: #625b78;
+    --line: rgba(23, 19, 31, 0.08);
+    --card: rgba(255, 255, 255, 0.6);
+    --hover: rgba(255, 255, 255, 0.9);
+    --active: rgba(124, 92, 240, 0.12);
+    --panel: rgba(255, 255, 255, 0.5);
+    --solid: #ffffff;
+    --top: rgba(255, 255, 255, 0.5);
+    --shell: rgba(255, 255, 255, 0.42);
+    --glow-1: rgba(139, 92, 246, 0.35);
+    --glow-2: rgba(96, 165, 250, 0.30);
+    --glow-3: rgba(216, 180, 254, 0.40);
+    --glow-warm: rgba(251, 191, 120, 0.28);
+    --edge: rgba(255, 255, 255, 0.9);
+    --gradient-text: linear-gradient(90deg, #7c5cf0, #a855f7 55%, #c026d3);
 }
 
 
@@ -58,8 +70,10 @@ body {
 /* Violetti hehku taustalla */
 body {
     background:
-        radial-gradient(1100px 600px at 12% -10%, var(--glow-1), transparent 60%),
-        radial-gradient(900px 520px at 100% 0%, var(--glow-2), transparent 60%),
+        radial-gradient(900px 700px at 0% 0%, var(--glow-1), transparent 60%),
+        radial-gradient(800px 700px at 100% 10%, var(--glow-2), transparent 60%),
+        radial-gradient(900px 700px at 60% 100%, var(--glow-3), transparent 60%),
+        radial-gradient(700px 500px at 85% 70%, var(--glow-warm), transparent 65%),
         var(--bg);
     background-attachment: fixed;
     min-height: 100vh;
@@ -93,6 +107,59 @@ svg {
 :focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
+}
+
+
+/* ---------- Lasikehys ---------- */
+
+/* Koko sovellus on yhden himmeän lasilevyn sisällä */
+.shell {
+    margin: 18px;
+    min-height: calc(100vh - 36px);
+    border-radius: 28px;
+    background: var(--shell);
+    border: 1px solid var(--line);
+    backdrop-filter: blur(30px) saturate(140%);
+    -webkit-backdrop-filter: blur(30px) saturate(140%);
+    box-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+/* Lasipinnat: läpikuultava tausta, sumennus ja ohut reunus */
+.description,
+.box,
+.empty,
+.pill,
+.chip,
+.upload-link,
+.search input,
+.search button {
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+}
+
+.description,
+.box,
+.empty {
+    border: 1px solid var(--line);
+}
+
+/* Kirkas yläreuna saa lasin näyttämään paksulta */
+.sidebar,
+.description,
+.box,
+.empty,
+.hero,
+.stats {
+    border-color: var(--edge);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 20px 50px -30px rgba(40, 20, 90, 0.55);
+}
+
+/* Liukuvärjätty korostussana otsikoissa */
+.gradient-text {
+    background: var(--gradient-text);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
 }
 
 
@@ -144,7 +211,8 @@ h3 {
     gap: 12px;
     padding: 0 24px 0 20px;
     background: var(--top);
-    backdrop-filter: blur(14px);
+    border-radius: 28px 28px 0 0;
+    backdrop-filter: blur(20px);
 }
 
 .icon-button {
@@ -258,7 +326,7 @@ body.sidebar-small .layout {
 .sidebar {
     position: sticky;
     top: 78px;
-    height: calc(100vh - 94px);
+    height: calc(100vh - 100px);
     overflow-y: auto;
     padding: 12px;
     background: var(--panel);
@@ -394,7 +462,7 @@ main {
     margin: 8px 0 14px;
 }
 
-.section-head span {
+.section-head>span {
     color: var(--mute);
     font-size: 14px;
 }
@@ -698,7 +766,7 @@ main {
 }
 
 .description-head .ai-label {
-    background: var(--bg);
+    background: var(--solid);
 }
 
 .tip-box {
@@ -798,7 +866,7 @@ main {
     border-radius: 10px;
     padding: 10px 12px;
     font-size: 16px;
-    background: var(--bg);
+    background: var(--card);
     font-weight: 400;
 }
 
@@ -976,7 +1044,7 @@ th {
     right: 0;
     top: 44px;
     width: 240px;
-    background: var(--bg);
+    background: var(--solid);
     border: 1px solid var(--line);
     border-radius: 12px;
     box-shadow: 0 16px 40px -16px rgba(0, 0, 0, 0.35);
@@ -1034,7 +1102,7 @@ th {
     position: relative;
     width: 100%;
     max-width: 420px;
-    background: var(--bg);
+    background: var(--solid);
     border-radius: 16px;
     padding: 28px;
     box-shadow: 0 30px 80px -30px rgba(0, 0, 0, 0.6);
@@ -1183,6 +1251,54 @@ th {
 }
 
 
+/* ---------- Etusivun tilastopalkki ---------- */
+
+.stats {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    margin: -8px 0 30px;
+    padding: 16px 8px;
+    border: 1px solid var(--edge);
+    border-radius: 22px;
+    background: var(--panel);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+}
+
+.stat {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 4px 16px;
+}
+
+.stat+.stat {
+    border-left: 1px solid var(--line);
+}
+
+.stat-icon {
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: var(--active);
+    color: var(--accent);
+    flex: none;
+}
+
+.stat-value {
+    font-size: 19px;
+    font-weight: 700;
+    line-height: 1.2;
+}
+
+.stat-label {
+    color: var(--mute);
+    font-size: 13px;
+}
+
+
 /* ---------- Kapeat näytöt ---------- */
 
 @media (max-width: 1100px) {
@@ -1205,13 +1321,24 @@ th {
         top: 78px;
         z-index: 30;
         width: 250px;
-        background: var(--card);
+        background: var(--solid);
         transform: translateX(calc(-100% - 24px));
         transition: transform 0.2s;
     }
 
     .layout {
         padding: 0;
+    }
+
+    .shell {
+        margin: 0;
+        min-height: 100vh;
+        border-radius: 0;
+        border: 0;
+    }
+
+    .topbar {
+        border-radius: 0;
     }
 
     body.sidebar-open .sidebar {
@@ -1279,5 +1406,16 @@ th {
 
     .hero-content {
         padding: 22px;
+    }
+}
+
+@media (max-width: 900px) {
+    .stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        row-gap: 14px;
+    }
+
+    .stat:nth-child(3) {
+        border-left: 0;
     }
 }
