@@ -61,7 +61,23 @@
                 </a>
                 <button class="icon-button" id="theme-button"
                     aria-label="Vaihda vaalea tai tumma tila"></button>
-                <span class="account" title="Oma tili">S</span>
+
+                <!-- Näkyy, kun käyttäjä ei ole kirjautunut -->
+                <button class="pill dark" id="login-button">Kirjaudu</button>
+
+                <!-- Näkyy, kun käyttäjä on kirjautunut -->
+                <div class="account-wrap" id="account-wrap" hidden>
+                    <button class="account" id="account-button"
+                        aria-label="Oma tili" aria-expanded="false"></button>
+                    <div class="account-menu" id="account-menu" hidden>
+                        <div class="account-name" id="account-name"></div>
+                        <div class="account-email meta"
+                            id="account-email"></div>
+                        <a href="#" id="my-channel-link">Oma kanava</a>
+                        <a href="#profiili">Muokkaa profiilia</a>
+                        <button id="logout-button">Kirjaudu ulos</button>
+                    </div>
+                </div>
             </div>
         </header>
 
@@ -79,6 +95,45 @@
 
         <div class="toast" id="toast" role="status"></div>
 
+        <!-- Kirjautumis- ja rekisteröitymisikkuna -->
+        <div class="modal-backdrop" id="auth-modal" hidden>
+            <div class="modal" role="dialog" aria-modal="true"
+                aria-labelledby="auth-title">
+                <button class="icon-button modal-close" id="auth-close"
+                    aria-label="Sulje">
+                    <svg width="20" height="20" viewBox="0 0 24 24"><path
+                            d="M6 6l12 12M18 6L6 18" stroke="currentColor"
+                            stroke-width="2" stroke-linecap="round" /></svg>
+                </button>
+                <h2 id="auth-title">Kirjaudu sisään</h2>
+
+                <div class="auth-tabs">
+                    <button type="button" class="chip active"
+                        data-auth-mode="login">Kirjaudu</button>
+                    <button type="button" class="chip"
+                        data-auth-mode="signup">Luo tili</button>
+                </div>
+
+                <form class="form" id="auth-form" novalidate>
+                    <label id="auth-channel-field" hidden>Kanavasi nimi<input
+                            id="auth-channel" type="text" maxlength="40"
+                            autocomplete="nickname"></label>
+                    <label>Sähköposti<input id="auth-email" type="email"
+                            autocomplete="email"></label>
+                    <label>Salasana<input id="auth-password" type="password"
+                            autocomplete="current-password"
+                            minlength="6"></label>
+                    <p class="error" id="auth-error" hidden></p>
+                    <p class="notice" id="auth-notice" hidden></p>
+                    <button class="pill accent auth-submit" id="auth-submit"
+                        type="submit">Kirjaudu</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Supabase-kirjasto: hoitaa käyttäjätilit ja tietokannan -->
+        <script
+            src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
         <script src="script.js"></script>
     </body>
 </html>

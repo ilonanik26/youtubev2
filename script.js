@@ -1,10 +1,19 @@
 /* =========================================================
-   Luoma – sovelluksen toiminta
-   Kaikki tiedot ovat demoa ja nollautuvat, kun sivu suljetaan.
+   Luoma – sovelluksen toiminta (vaihe 1: käyttäjätilit)
+   Käyttäjätilit ja tiedot tallentuvat Supabaseen.
+   Tipit ovat yhä demoa: oikeaa rahaa ei liiku.
    ========================================================= */
 
 (function () {
     "use strict";
+
+
+    /* ---------- Supabase-yhteys ----------
+       Liitä tähän oman projektisi Project URL ja publishable key.
+       Ne ovat julkisia. ÄLÄ KOSKAAN laita tähän secret- tai service_role-avainta. */
+
+    const SUPABASE_URL = "https://bemdurspadidamyhkkgc.supabase.co";
+    const SUPABASE_KEY = "sb_publishable_j3mR7aElOoaziDALC0giqw_tQle824y";
 
 
     /* ---------- Asetukset ---------- */
@@ -13,19 +22,21 @@
     const MONTHLY_POOL = 2000;   // kuukauden palkintopotti euroina
     const CREATOR_SHARE = 0.9;   // tekijä saa 90 % tipeistä
     const THEME_KEY = "luoma-theme";
+    const MIN_PASSWORD_LENGTH = 8;
 
 
-    /* ---------- Esimerkkidata (keksittyjä kanavia ja videoita) ---------- */
+    /* ---------- Esimerkkisisältö ----------
+       Näytetään oikeiden videoiden rinnalla, jotta sivu ei ole tyhjä alussa.
+       Esimerkit eivät tallennu tietokantaan. */
 
-    const DEMO_CREATORS = {
-        revontuli: { name: "Revontulistudio", bio: "Pohjoisen valon unikuvia. Teen 30–60 sekunnin tunnelmavideoita.", hue: 200, subscribers: 48200 },
-        pikselimetsa: { name: "Pikselimetsä", bio: "Kaupunkeja, jotka kasvavat takaisin luonnoksi.", hue: 130, subscribers: 21700 },
-        kaukoputki: { name: "Kaukoputki", bio: "Lyhyitä scifi-tarinoita tulevaisuuden Suomesta.", hue: 260, subscribers: 96400 },
-        unikuvat: { name: "Unikuvat", bio: "Surrealistisia leijuvia maailmoja.", hue: 330, subscribers: 12900 }
+    const EXAMPLE_CREATORS = {
+        revontuli: { name: "Revontulistudio", bio: "Pohjoisen valon unikuvia. Teen 30–60 sekunnin tunnelmavideoita.", hue: 200, subscribers: 48200, isExample: true },
+        pikselimetsa: { name: "Pikselimetsä", bio: "Kaupunkeja, jotka kasvavat takaisin luonnoksi.", hue: 130, subscribers: 21700, isExample: true },
+        kaukoputki: { name: "Kaukoputki", bio: "Lyhyitä scifi-tarinoita tulevaisuuden Suomesta.", hue: 260, subscribers: 96400, isExample: true },
+        unikuvat: { name: "Unikuvat", bio: "Surrealistisia leijuvia maailmoja.", hue: 330, subscribers: 12900, isExample: true }
     };
 
-    // age = montako päivää sitten julkaistu, seed = minkä näköinen animaatio piirretään
-    const DEMO_VIDEOS = [
+    const EXAMPLE_VIDEOS = [
         { id: "v1lasimeri", title: "Lasimeren aamu", creator: "revontuli", tool: "Veo", seed: 211, duration: 42, views: 18420, likes: 1320, age: 2, description: "Aurinko nousee lasisen meren yllä.", prompt: "sunrise over a glass sea, slow dolly" },
         { id: "v2metsakaupunki", title: "Kaupunki joka kasvoi metsäksi", creator: "pikselimetsa", tool: "Runway", seed: 58, duration: 55, views: 9730, likes: 860, age: 5, description: "Tuhannen vuoden aikahyppy yhdessä minuutissa.", prompt: "city overgrown by forest, timelapse" },
         { id: "v3majakka", title: "Majakan viimeinen yö", creator: "kaukoputki", tool: "Sora", seed: 303, duration: 61, views: 122110, likes: 8045, age: 3, description: "Majakanvartija sammuttaa valon viimeisen kerran.", prompt: "lighthouse at night, stars, cinematic" },
@@ -40,13 +51,11 @@
         { id: "v12silta", title: "Silta pilvien yli", creator: "pikselimetsa", tool: "Kling", seed: 271, duration: 40, views: 11200, likes: 880, age: 7, description: "Vanha rautatiesilta, joka jatkuu taivaalle.", prompt: "railway bridge into clouds" }
     ];
 
-    const DEMO_TIPS = [
+    const EXAMPLE_TIPS = [
         { creator: "kaukoputki", amount: 5 },
         { creator: "kaukoputki", amount: 3 },
         { creator: "revontuli", amount: 5 },
-        { creator: "revontuli", amount: 1 },
         { creator: "pikselimetsa", amount: 3 },
-        { creator: "kaukoputki", amount: 5 },
         { creator: "unikuvat", amount: 1 }
     ];
 
@@ -54,13 +63,16 @@
     /* ---------- Sovelluksen tila ---------- */
 
     const state = {
-        creators: { ...DEMO_CREATORS },
-        videos: DEMO_VIDEOS.map(video => ({ ...video, kind: "demo" })),
-        tips: DEMO_TIPS.map(tip => ({ ...tip })),
+        user: null,                     // kirjautunut käyttäjä tai null
+        creators: {},                   // kanavat id:n mukaan (oikeat + esimerkit)
+        videos: [],                     // videot (oikeat + esimerkit)
+        tips: [],
         likedVideoIds: new Set(),
-        subscribedCreatorIds: new Set(["kaukoputki"]),
+        subscribedCreatorIds: new Set(),
         toolFilter: "Kaikki",
-        searchText: ""
+        searchText: "",
+        loading: true,
+        loadError: ""
     };
 
 
@@ -87,7 +99,7 @@
 
     const app = document.getElementById("app");
 
-    // Estää käyttäjän tekstiä muuttumasta HTML-koodiksi
+    // Estää käyttäjien kirjoittamaa tekstiä muuttumasta HTML-koodiksi
     function escapeHtml(value) {
         const replacements = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
         return String(value ?? "").replace(/[&<>"']/g, character => replacements[character]);
@@ -97,12 +109,10 @@
         return amount.toLocaleString("fi-FI", { style: "currency", currency: "EUR" });
     }
 
-    // 18420 → "18,4 t."
     function formatCount(number) {
         return new Intl.NumberFormat("fi-FI", { notation: "compact", maximumFractionDigits: 1 }).format(number || 0);
     }
 
-    // 65 → "1:05"
     function formatDuration(seconds) {
         const total = Math.max(0, Math.round(seconds || 0));
         const minutes = Math.floor(total / 60);
@@ -111,11 +121,16 @@
     }
 
     function formatAge(days) {
-        const d = Math.max(1, Math.round(days));
+        if (days < 1) return "tänään";
+        const d = Math.round(days);
         if (d === 1) return "1 päivä sitten";
         if (d < 7) return d + " päivää sitten";
         if (d < 14) return "1 viikko sitten";
         return Math.round(d / 7) + " viikkoa sitten";
+    }
+
+    function daysSince(isoDate) {
+        return (Date.now() - new Date(isoDate).getTime()) / 86400000;
     }
 
     function currentMonthName() {
@@ -128,10 +143,6 @@
         return lastDay - today.getDate();
     }
 
-    function createVideoId() {
-        return "v" + Math.random().toString(36).slice(2, 10);
-    }
-
     function getCreator(creatorId) {
         return state.creators[creatorId] || { name: "Tuntematon tekijä", hue: 220, subscribers: 0 };
     }
@@ -140,18 +151,246 @@
         return state.videos.find(video => video.id === videoId);
     }
 
+    function isOwnVideo(video) {
+        return Boolean(state.user) && video.creator === state.user.id;
+    }
+
     function showToast(message) {
         const toast = document.getElementById("toast");
         toast.textContent = message;
         toast.classList.add("show");
         clearTimeout(showToast.timer);
-        showToast.timer = setTimeout(() => toast.classList.remove("show"), 3400);
+        showToast.timer = setTimeout(() => toast.classList.remove("show"), 3600);
+    }
+
+    // Varmistaa, että käyttäjä on kirjautunut. Jos ei ole, avaa kirjautumisikkunan.
+    function requireLogin(message) {
+        if (state.user) return true;
+        showToast(message || "Kirjaudu sisään jatkaaksesi.");
+        openAuthModal("login");
+        return false;
+    }
+
+
+    /* ---------- Supabase: yhteys ja tietojen haku ---------- */
+
+    const isConfigured = !SUPABASE_URL.startsWith("LIITÄ") && !SUPABASE_KEY.startsWith("LIITÄ");
+    const db = isConfigured && window.supabase
+        ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY)
+        : null;
+
+    // Muuttaa tietokannan videorivin sovelluksen käyttämään muotoon
+    function videoFromRow(row) {
+        return {
+            id: row.id,
+            title: row.title,
+            description: row.description,
+            prompt: row.prompt,
+            tool: row.tool,
+            creator: row.creator_id,
+            kind: row.kind,
+            url: row.url,
+            seed: row.seed,
+            duration: row.duration,
+            views: row.views,
+            likes: row.likes && row.likes[0] ? row.likes[0].count : 0,
+            age: daysSince(row.created_at),
+            isExample: false
+        };
+    }
+
+    function addExampleContent() {
+        Object.entries(EXAMPLE_CREATORS).forEach(([id, creator]) => {
+            state.creators[id] = { ...creator };
+        });
+        EXAMPLE_VIDEOS.forEach(video => {
+            state.videos.push({ ...video, kind: "demo", isExample: true });
+        });
+        EXAMPLE_TIPS.forEach(tip => state.tips.push({ ...tip }));
+    }
+
+    // Hakee kaikki julkiset tiedot sekä kirjautuneen käyttäjän tykkäykset ja tilaukset
+    async function loadData() {
+        state.creators = {};
+        state.videos = [];
+        state.tips = [];
+        state.likedVideoIds = new Set();
+        state.subscribedCreatorIds = new Set();
+        state.loadError = "";
+
+        if (db) {
+            const [profiles, videos, subscriptions, tips] = await Promise.all([
+                db.from("profiles").select("id, channel_name, bio, hue"),
+                db.from("videos").select("*, likes(count)").order("created_at", { ascending: false }),
+                db.from("subscriptions").select("subscriber_id, creator_id"),
+                db.from("tips").select("creator_id, amount")
+            ]);
+
+            const failed = [profiles, videos, subscriptions, tips].find(result => result.error);
+            if (failed) {
+                console.error(failed.error);
+                state.loadError = "Tietojen haku epäonnistui. Tarkista Supabase-asetukset ja että SQL-koodi on ajettu.";
+            } else {
+                profiles.data.forEach(profile => {
+                    state.creators[profile.id] = { name: profile.channel_name, bio: profile.bio, hue: profile.hue, subscribers: 0 };
+                });
+                subscriptions.data.forEach(row => {
+                    if (state.creators[row.creator_id]) state.creators[row.creator_id].subscribers += 1;
+                    if (state.user && row.subscriber_id === state.user.id) state.subscribedCreatorIds.add(row.creator_id);
+                });
+                state.videos = videos.data.map(videoFromRow);
+                state.tips = tips.data.map(row => ({ creator: row.creator_id, amount: row.amount }));
+
+                if (state.user) {
+                    const myLikes = await db.from("likes").select("video_id").eq("user_id", state.user.id);
+                    if (!myLikes.error) myLikes.data.forEach(row => state.likedVideoIds.add(row.video_id));
+                }
+            }
+        }
+
+        addExampleContent();
+        state.loading = false;
+    }
+
+
+    /* ---------- Kirjautuminen ---------- */
+
+    let authMode = "login";
+
+    function openAuthModal(mode) {
+        if (!db) {
+            showToast("Kirjautuminen ei ole vielä käytössä: Supabase-avaimet puuttuvat.");
+            return;
+        }
+        setAuthMode(mode);
+        showAuthMessage("", "");
+        document.getElementById("auth-modal").hidden = false;
+        document.getElementById(mode === "signup" ? "auth-channel" : "auth-email").focus();
+    }
+
+    function closeAuthModal() {
+        document.getElementById("auth-modal").hidden = true;
+        document.getElementById("auth-password").value = "";
+    }
+
+    function setAuthMode(mode) {
+        authMode = mode;
+        const isSignup = mode === "signup";
+        document.getElementById("auth-title").textContent = isSignup ? "Luo tili" : "Kirjaudu sisään";
+        document.getElementById("auth-submit").textContent = isSignup ? "Luo tili" : "Kirjaudu";
+        document.getElementById("auth-channel-field").hidden = !isSignup;
+        document.getElementById("auth-password").autocomplete = isSignup ? "new-password" : "current-password";
+        document.querySelectorAll("[data-auth-mode]").forEach(button => {
+            button.classList.toggle("active", button.dataset.authMode === mode);
+        });
+    }
+
+    function showAuthMessage(error, notice) {
+        const errorElement = document.getElementById("auth-error");
+        const noticeElement = document.getElementById("auth-notice");
+        errorElement.hidden = !error;
+        errorElement.textContent = error;
+        noticeElement.hidden = !notice;
+        noticeElement.textContent = notice;
+    }
+
+    // Muuttaa Supabasen englanninkieliset virheet ymmärrettäviksi
+    function translateAuthError(error) {
+        const message = (error && error.message || "").toLowerCase();
+        if (message.includes("invalid login")) return "Sähköposti tai salasana on väärin.";
+        if (message.includes("email not confirmed")) return "Vahvista ensin sähköpostisi. Linkki lähetettiin sinulle.";
+        if (message.includes("already registered")) return "Tällä sähköpostilla on jo tili. Kirjaudu sisään.";
+        if (message.includes("password")) return "Salasana ei kelpaa. Käytä vähintään " + MIN_PASSWORD_LENGTH + " merkkiä.";
+        if (message.includes("rate limit")) return "Liian monta yritystä. Odota hetki ja yritä uudelleen.";
+        return "Jokin meni vikaan. Yritä uudelleen.";
+    }
+
+    async function submitAuthForm(event) {
+        event.preventDefault();
+        const email = document.getElementById("auth-email").value.trim();
+        const password = document.getElementById("auth-password").value;
+        const channelName = document.getElementById("auth-channel").value.trim();
+
+        if (authMode === "signup" && !channelName) return showAuthMessage("Anna kanavallesi nimi.", "");
+        if (!/^\S+@\S+\.\S+$/.test(email)) return showAuthMessage("Anna kelvollinen sähköpostiosoite.", "");
+        if (password.length < MIN_PASSWORD_LENGTH) return showAuthMessage("Salasanassa pitää olla vähintään " + MIN_PASSWORD_LENGTH + " merkkiä.", "");
+
+        const submitButton = document.getElementById("auth-submit");
+        submitButton.disabled = true;
+        showAuthMessage("", "");
+
+        if (authMode === "signup") {
+            const { data, error } = await db.auth.signUp({
+                email: email,
+                password: password,
+                options: {
+                    data: { channel_name: channelName },
+                    emailRedirectTo: window.location.origin + window.location.pathname
+                }
+            });
+            if (error) {
+                showAuthMessage(translateAuthError(error), "");
+            } else if (!data.session) {
+                showAuthMessage("", "Melkein valmista! Lähetimme vahvistuslinkin osoitteeseen " + email + ". Avaa se, niin tilisi aktivoituu.");
+            } else {
+                closeAuthModal();
+                showToast("Tervetuloa, " + channelName + "!");
+            }
+        } else {
+            const { error } = await db.auth.signInWithPassword({ email: email, password: password });
+            if (error) {
+                showAuthMessage(translateAuthError(error), "");
+            } else {
+                closeAuthModal();
+                showToast("Kirjauduit sisään.");
+            }
+        }
+
+        submitButton.disabled = false;
+    }
+
+    async function logOut() {
+        closeAccountMenu();
+        await db.auth.signOut();
+        showToast("Kirjauduit ulos.");
+    }
+
+    // Päivittää yläpalkin: Kirjaudu-painike tai oma tili -valikko
+    function renderAccountArea() {
+        const loginButton = document.getElementById("login-button");
+        const accountWrap = document.getElementById("account-wrap");
+
+        if (!state.user) {
+            loginButton.hidden = false;
+            accountWrap.hidden = true;
+            return;
+        }
+
+        const profile = getCreator(state.user.id);
+        const accountButton = document.getElementById("account-button");
+        loginButton.hidden = true;
+        accountWrap.hidden = false;
+        accountButton.textContent = (profile.name || "?")[0].toUpperCase();
+        accountButton.style.background = `hsl(${Number(profile.hue) || 260},60%,45%)`;
+        document.getElementById("account-name").textContent = profile.name;
+        document.getElementById("account-email").textContent = state.user.email;
+        document.getElementById("my-channel-link").href = "#c-" + state.user.id;
+    }
+
+    function toggleAccountMenu() {
+        const menu = document.getElementById("account-menu");
+        menu.hidden = !menu.hidden;
+        document.getElementById("account-button").setAttribute("aria-expanded", String(!menu.hidden));
+    }
+
+    function closeAccountMenu() {
+        document.getElementById("account-menu").hidden = true;
+        document.getElementById("account-button").setAttribute("aria-expanded", "false");
     }
 
 
     /* ---------- Esimerkkivideoiden animaatio ----------
-       Jokainen esimerkkivideo on koodilla piirretty maisema.
-       Sama seed tuottaa aina saman näköisen maiseman. */
+       Videot, joilla ei ole omaa tiedostoa, näytetään koodilla piirrettynä maisemana. */
 
     function createRandom(seed) {
         let value = (seed * 7919) % 2147483646 + 1;
@@ -200,7 +439,7 @@
         ctx.arc(sunX, sunY, height * 0.11, 0, Math.PI * 2);
         ctx.fill();
 
-        // Neljä liikkuvaa mäkikerrosta, takimmaisesta etummaiseen
+        // Neljä liikkuvaa mäkikerrosta
         for (let layer = 0; layer < 4; layer++) {
             const baseY = height * (0.5 + layer * 0.12);
             const amplitude = height * (0.05 + random() * 0.07);
@@ -224,7 +463,6 @@
         }
     }
 
-    // Pikkukuvat piirretään kerran ja tallennetaan muistiin
     const thumbnailCache = {};
 
     function getThumbnail(seed) {
@@ -241,19 +479,18 @@
 
     /* ---------- Suositukset ja ansiot ---------- */
 
-    // Etusivun järjestys: suosio, tykkäysprosentti, tuoreus, tilatut kanavat ja tykätyt työkalut
     function recommendationScore(video) {
         const likedVideos = state.videos.filter(v => state.likedVideoIds.has(v.id));
         let score = Math.log10((video.views || 0) + 10) * 10;
-        score += (video.likes || 0) / (video.views || 1) * 200;
+        score += (video.likes || 0) / ((video.views || 0) + 1) * 200;
         score -= (video.age || 0) * 0.6;
         if (state.subscribedCreatorIds.has(video.creator)) score += 8;
         if (likedVideos.some(v => v.tool === video.tool)) score += 4;
-        if (video.creator === "oma") score += 50;
+        if (!video.isExample) score += 20;   // oikeat videot ennen esimerkkejä
+        if (isOwnVideo(video)) score += 30;
         return score;
     }
 
-    // Laskee jokaiselle tekijälle tipit, osuuden potista ja kokonaisansiot
     function calculateEarnings() {
         const byCreator = {};
 
@@ -291,7 +528,7 @@
 
     function avatarHtml(creatorId, className = "avatar") {
         const creator = getCreator(creatorId);
-        const initial = escapeHtml((creator.name || "?")[0]);
+        const initial = escapeHtml((creator.name || "?")[0].toUpperCase());
         return `<span class="${className}" style="background:hsl(${Number(creator.hue) || 0},60%,45%)">${initial}</span>`;
     }
 
@@ -301,6 +538,10 @@
 
     function durationHtml(video) {
         return video.duration ? `<span class="duration">${formatDuration(video.duration)}</span>` : "";
+    }
+
+    function exampleTagHtml(video) {
+        return video.isExample ? '<span class="example-tag">esimerkki</span>' : "";
     }
 
     function videoCardHtml(video) {
@@ -317,7 +558,7 @@
           <div>
             <h3>${escapeHtml(video.title)}</h3>
             <div class="meta">
-              ${escapeHtml(creator.name)}<br>
+              ${escapeHtml(creator.name)}${exampleTagHtml(video)}<br>
               <span data-views="${escapeHtml(video.id)}">${formatCount(video.views)}</span> katselua · ${formatAge(video.age || 0)}
             </div>
           </div>
@@ -385,9 +626,14 @@
     function renderSidebar(page) {
         const subscribed = [...state.subscribedCreatorIds].filter(id => state.creators[id]);
 
-        const subscriptionLinks = subscribed.length
-            ? subscribed.map(id => `<a href="#c-${escapeHtml(id)}">${avatarHtml(id, "nav-avatar")}<span>${escapeHtml(getCreator(id).name)}</span></a>`).join("")
-            : '<p class="meta nav-note">Et ole vielä tilannut kanavia.</p>';
+        let subscriptionLinks;
+        if (!state.user) {
+            subscriptionLinks = '<p class="meta nav-note">Kirjaudu sisään, niin näet tilaamasi kanavat täällä.</p>';
+        } else if (subscribed.length) {
+            subscriptionLinks = subscribed.map(id => `<a href="#c-${escapeHtml(id)}">${avatarHtml(id, "nav-avatar")}<span>${escapeHtml(getCreator(id).name)}</span></a>`).join("");
+        } else {
+            subscriptionLinks = '<p class="meta nav-note">Et ole vielä tilannut kanavia.</p>';
+        }
 
         document.getElementById("nav").innerHTML = `
       ${navLinkHtml("", ICONS.home, "Etusivu", page === "home")}
@@ -402,7 +648,7 @@
         <div class="nav-heading">Tilaukset</div>
         ${subscriptionLinks}
         <hr>
-        <p class="meta nav-note">Luoma on prototyyppi. Rahasummat ovat demoa, eikä oikeaa rahaa liiku.</p>
+        <p class="meta nav-note">Luoma on kehitysvaiheessa. Tipit ovat demoa, eikä oikeaa rahaa liiku vielä.</p>
       </div>`;
     }
 
@@ -411,27 +657,14 @@
 
     let stopCurrentPlayer = function () { };
 
-    function addView(video) {
+    async function addView(video) {
         video.views = (video.views || 0) + 1;
         document.querySelectorAll(`[data-views="${video.id}"]`).forEach(element => {
             element.textContent = formatCount(video.views);
         });
-    }
-
-    // Käyttäjän lataama oikea videotiedosto
-    function mountFilePlayer(container, video) {
-        container.innerHTML = `<video controls autoplay playsinline src="${escapeHtml(video.fileUrl)}"></video>`;
-        const element = container.querySelector("video");
-        let viewCounted = false;
-
-        element.addEventListener("play", () => {
-            if (!viewCounted) {
-                viewCounted = true;
-                addView(video);
-            }
-        });
-
-        stopCurrentPlayer = () => element.pause();
+        if (db && !video.isExample) {
+            await db.rpc("increment_views", { video_id: video.id });
+        }
     }
 
     // Esimerkkivideo tai linkki: piirretty animaatio omilla ohjaimilla
@@ -466,6 +699,17 @@
         let lastFrame = 0;
         let frameRequest = 0;
         let viewCounted = false;
+
+        // Linkkivideon katselu lasketaan, kun käyttäjä avaa alkuperäisen
+        const externalLink = container.querySelector(".external a");
+        if (externalLink) {
+            externalLink.addEventListener("click", () => {
+                if (!viewCounted) {
+                    viewCounted = true;
+                    addView(video);
+                }
+            });
+        }
 
         if (playing) {
             viewCounted = true;
@@ -534,15 +778,11 @@
 
     function mountPlayer(container, video) {
         stopCurrentPlayer();
-        if (video.kind === "file" && video.fileUrl) {
-            mountFilePlayer(container, video);
-        } else {
-            mountAnimatedPlayer(container, video);
-        }
+        mountAnimatedPlayer(container, video);
     }
 
 
-    /* ---------- Videolistat (etusivu, suosituimmat, tilaukset, tykätyt) ---------- */
+    /* ---------- Videolistat ---------- */
 
     function applyFilters(videos) {
         const search = state.searchText.toLowerCase();
@@ -562,11 +802,14 @@
             ? `<div class="grid">${visible.map(videoCardHtml).join("")}</div>`
             : `<div class="empty">${isFiltering ? "Ei osumia. Kokeile toista hakua tai työkalua." : emptyMessage}</div>`;
 
+        const errorNote = state.loadError ? `<div class="empty">${escapeHtml(state.loadError)}</div><br>` : "";
+
         app.innerHTML = `
+      ${errorNote}
       ${filterChipsHtml()}
       <div class="section-head"><h2>${escapeHtml(title)}</h2><span>${escapeHtml(subtitle)}</span></div>
       ${content}
-      <p class="footnote">Kaikki videot on tehty tekoälyllä, ja jokaisessa näkyy käytetty työkalu. Esimerkkikanavat ovat keksittyjä.</p>`;
+      <p class="footnote">Kaikki videot on tehty tekoälyllä, ja jokaisessa näkyy käytetty työkalu. Esimerkiksi merkityt kanavat ovat keksittyjä.</p>`;
 
         app.querySelectorAll("[data-tool]").forEach(button => {
             button.addEventListener("click", () => {
@@ -594,12 +837,125 @@
         const videos = state.videos
             .filter(video => state.subscribedCreatorIds.has(video.creator))
             .sort((a, b) => (a.age || 0) - (b.age || 0));
-        renderVideoList("Tilaukset", "Tilaamiesi kanavien uusimmat", videos, "Et ole vielä tilannut kanavia. Paina videon alla Tilaa.");
+        const emptyMessage = state.user
+            ? "Et ole vielä tilannut kanavia. Paina videon alla Tilaa."
+            : "Kirjaudu sisään, niin näet tilaamiesi kanavien videot.";
+        renderVideoList("Tilaukset", "Tilaamiesi kanavien uusimmat", videos, emptyMessage);
     }
 
     function renderLikedPage() {
         const videos = state.videos.filter(video => state.likedVideoIds.has(video.id));
-        renderVideoList("Tykätyt videot", "", videos, "Et ole vielä tykännyt videoista.");
+        const emptyMessage = state.user ? "Et ole vielä tykännyt videoista." : "Kirjaudu sisään, niin näet tykkäämäsi videot.";
+        renderVideoList("Tykätyt videot", "", videos, emptyMessage);
+    }
+
+
+    /* ---------- Tykkäykset, tilaukset ja tipit ---------- */
+
+    async function toggleLike(video) {
+        if (!requireLogin("Kirjaudu sisään tykätäksesi videosta.")) return;
+
+        const wasLiked = state.likedVideoIds.has(video.id);
+
+        // Päivitetään näkymä heti, ja tallennetaan taustalla
+        if (wasLiked) {
+            state.likedVideoIds.delete(video.id);
+            video.likes -= 1;
+        } else {
+            state.likedVideoIds.add(video.id);
+            video.likes += 1;
+        }
+
+        if (video.isExample) return;
+
+        const result = wasLiked
+            ? await db.from("likes").delete().match({ user_id: state.user.id, video_id: video.id })
+            : await db.from("likes").insert({ user_id: state.user.id, video_id: video.id });
+
+        if (result.error) {
+            console.error(result.error);
+            showToast("Tykkäystä ei voitu tallentaa.");
+        }
+    }
+
+    async function toggleSubscription(creatorId) {
+        if (!requireLogin("Kirjaudu sisään tilataksesi kanavan.")) return;
+        if (creatorId === state.user.id) {
+            showToast("Et voi tilata omaa kanavaasi.");
+            return;
+        }
+
+        const creator = getCreator(creatorId);
+        const wasSubscribed = state.subscribedCreatorIds.has(creatorId);
+
+        if (wasSubscribed) {
+            state.subscribedCreatorIds.delete(creatorId);
+            creator.subscribers -= 1;
+            showToast("Tilaus peruttu.");
+        } else {
+            state.subscribedCreatorIds.add(creatorId);
+            creator.subscribers += 1;
+            showToast("Tilasit kanavan " + creator.name + ".");
+        }
+
+        if (creator.isExample) return;
+
+        const result = wasSubscribed
+            ? await db.from("subscriptions").delete().match({ subscriber_id: state.user.id, creator_id: creatorId })
+            : await db.from("subscriptions").insert({ subscriber_id: state.user.id, creator_id: creatorId });
+
+        if (result.error) {
+            console.error(result.error);
+            showToast("Tilausta ei voitu tallentaa.");
+        }
+    }
+
+    async function giveTip(video, amount) {
+        if (!requireLogin("Kirjaudu sisään antaaksesi tipin.")) return;
+        if (isOwnVideo(video)) {
+            showToast("Et voi tipata omaa videotasi.");
+            return;
+        }
+
+        state.tips.push({ creator: video.creator, amount: amount });
+
+        if (!video.isExample) {
+            const { error } = await db.from("tips").insert({
+                video_id: video.id,
+                creator_id: video.creator,
+                from_user: state.user.id,
+                amount: amount
+            });
+            if (error) {
+                console.error(error);
+                showToast("Tippiä ei voitu tallentaa.");
+                return;
+            }
+        }
+
+        const name = getCreator(video.creator).name;
+        showToast(`Kiitos! ${name} saa ${formatEuros(amount * CREATOR_SHARE)} (demo, rahaa ei siirry).`);
+    }
+
+    async function shareCurrentPage() {
+        try {
+            await navigator.clipboard.writeText(window.location.href);
+            showToast("Linkki kopioitu.");
+        } catch (error) {
+            showToast("Kopioi linkki osoiteriviltä.");
+        }
+    }
+
+    async function deleteVideo(video) {
+        const { error } = await db.from("videos").delete().eq("id", video.id);
+        if (error) {
+            console.error(error);
+            showToast("Videota ei voitu poistaa.");
+            return;
+        }
+        state.videos = state.videos.filter(other => other.id !== video.id);
+        showToast("Video poistettu.");
+        window.location.hash = "";
     }
 
 
@@ -630,32 +986,40 @@
       </a>`;
     }
 
-    // Kanavan tiedot ja painikkeet videon alla. Piirretään uudelleen, kun tilaus tai tykkäys muuttuu.
+    // Kanavan tiedot ja painikkeet videon alla
     function renderVideoActions(video) {
         const creator = getCreator(video.creator);
         const isSubscribed = state.subscribedCreatorIds.has(video.creator);
         const isLiked = state.likedVideoIds.has(video.id);
-        const subscriberCount = (creator.subscribers || 0) + (isSubscribed ? 1 : 0);
+        const ownVideo = isOwnVideo(video);
+
+        const subscribeButton = ownVideo
+            ? ""
+            : `<button class="pill ${isSubscribed ? "" : "dark"}" id="subscribe-button">${isSubscribed ? "Tilattu" : "Tilaa"}</button>`;
+        const deleteButton = ownVideo ? '<button class="pill" id="delete-button">Poista</button>' : "";
 
         const actions = document.getElementById("actions");
         actions.innerHTML = `
       <a class="channel-link" href="#c-${escapeHtml(video.creator)}">
         ${avatarHtml(video.creator)}
-        <span><b>${escapeHtml(creator.name)}</b><br><span class="meta">${formatCount(subscriberCount)} tilaajaa</span></span>
+        <span><b>${escapeHtml(creator.name)}</b><br><span class="meta">${formatCount(creator.subscribers)} tilaajaa</span></span>
       </a>
-      <button class="pill ${isSubscribed ? "" : "dark"}" id="subscribe-button">${isSubscribed ? "Tilattu" : "Tilaa"}</button>
+      ${subscribeButton}
       <button class="pill ${isLiked ? "accent" : ""}" id="like-button">${ICONS.heartSmall} ${formatCount(video.likes)}</button>
       <button class="pill" id="share-button">${ICONS.share} Jaa</button>
-      <button class="pill" id="report-button">${ICONS.flag} Ilmoita</button>`;
+      <button class="pill" id="report-button">${ICONS.flag} Ilmoita</button>
+      ${deleteButton}`;
 
-        document.getElementById("subscribe-button").addEventListener("click", () => {
-            toggleSubscription(video.creator);
-            renderVideoActions(video);
-            renderSidebar("v");
-        });
+        if (!ownVideo) {
+            document.getElementById("subscribe-button").addEventListener("click", async () => {
+                await toggleSubscription(video.creator);
+                renderVideoActions(video);
+                renderSidebar("v");
+            });
+        }
 
-        document.getElementById("like-button").addEventListener("click", () => {
-            toggleLike(video);
+        document.getElementById("like-button").addEventListener("click", async () => {
+            await toggleLike(video);
             renderVideoActions(video);
         });
 
@@ -664,48 +1028,25 @@
         document.getElementById("report-button").addEventListener("click", () => {
             showToast("Ilmoitus vastaanotettu. Moderaattori tarkistaa videon.");
         });
-    }
 
-    function toggleSubscription(creatorId) {
-        const name = getCreator(creatorId).name;
-        if (state.subscribedCreatorIds.has(creatorId)) {
-            state.subscribedCreatorIds.delete(creatorId);
-            showToast("Tilaus peruttu.");
-        } else {
-            state.subscribedCreatorIds.add(creatorId);
-            showToast("Tilasit kanavan " + name + ".");
+        // Poisto vaatii kaksi painallusta, ettei video poistu vahingossa
+        const deleteElement = document.getElementById("delete-button");
+        if (deleteElement) {
+            deleteElement.addEventListener("click", () => {
+                if (deleteElement.dataset.confirm) {
+                    deleteVideo(video);
+                } else {
+                    deleteElement.dataset.confirm = "yes";
+                    deleteElement.textContent = "Vahvista poisto";
+                }
+            });
         }
-    }
-
-    function toggleLike(video) {
-        if (state.likedVideoIds.has(video.id)) {
-            state.likedVideoIds.delete(video.id);
-            video.likes -= 1;
-        } else {
-            state.likedVideoIds.add(video.id);
-            video.likes += 1;
-        }
-    }
-
-    async function shareCurrentPage() {
-        try {
-            await navigator.clipboard.writeText(window.location.href);
-            showToast("Linkki kopioitu.");
-        } catch (error) {
-            showToast("Kopioi linkki osoiteriviltä.");
-        }
-    }
-
-    function giveTip(video, amount) {
-        state.tips.push({ creator: video.creator, amount: amount });
-        const name = getCreator(video.creator).name;
-        showToast(`Kiitos! ${name} saa ${formatEuros(amount * CREATOR_SHARE)} (demo, rahaa ei siirry).`);
     }
 
     function renderWatchPage(videoId) {
         const video = findVideo(videoId);
         if (!video) {
-            app.innerHTML = '<div class="empty">Videota ei löytynyt. <a href="#">Etusivulle</a></div>';
+            app.innerHTML = `<div class="empty">${state.loading ? "Ladataan…" : 'Videota ei löytynyt. <a href="#">Etusivulle</a>'}</div>`;
             return;
         }
 
@@ -723,6 +1064,7 @@
             <div class="description-head">
               <span class="ai-label"><i class="ai-dot"></i>AI-luotu · ${escapeHtml(video.tool)}</span>
               <span><span data-views="${escapeHtml(video.id)}">${formatCount(video.views)}</span> katselua · ${formatAge(video.age || 0)}</span>
+              ${exampleTagHtml(video)}
             </div>
             ${video.description ? `<p>${escapeHtml(video.description)}</p>` : ""}
             ${promptHtml}
@@ -753,15 +1095,29 @@
     /* ---------- Kanavasivu ---------- */
 
     function renderChannelPage(creatorId) {
+        if (!state.creators[creatorId]) {
+            app.innerHTML = `<div class="empty">${state.loading ? "Ladataan…" : 'Kanavaa ei löytynyt. <a href="#">Etusivulle</a>'}</div>`;
+            return;
+        }
+
         const creator = getCreator(creatorId);
         const videos = state.videos.filter(video => video.creator === creatorId);
         const earnings = calculateEarnings().find(entry => entry.id === creatorId);
         const isSubscribed = state.subscribedCreatorIds.has(creatorId);
+        const isMine = state.user && state.user.id === creatorId;
         const hue = Number(creator.hue) || 0;
+
+        const headButton = isMine
+            ? '<a class="pill" href="#profiili">Muokkaa profiilia</a>'
+            : `<button class="pill ${isSubscribed ? "" : "dark"}" id="channel-subscribe">${isSubscribed ? "Tilattu" : "Tilaa"}</button>`;
+
+        const emptyMessage = isMine
+            ? 'Et ole vielä julkaissut videoita. <a href="#lataa">Lataa ensimmäinen.</a>'
+            : "Kanavalla ei ole vielä videoita.";
 
         const videoList = videos.length
             ? `<div class="grid">${videos.map(videoCardHtml).join("")}</div>`
-            : '<div class="empty">Kanavalla ei ole vielä videoita.</div>';
+            : `<div class="empty">${emptyMessage}</div>`;
 
         app.innerHTML = `
       <div class="banner" style="background:linear-gradient(120deg,hsl(${hue},60%,40%),hsl(${hue + 50},65%,55%))"></div>
@@ -769,17 +1125,75 @@
         ${avatarHtml(creatorId)}
         <div class="channel-text">
           <h1>${escapeHtml(creator.name)}</h1>
-          <p class="meta">${formatCount(creator.subscribers || 0)} tilaajaa · ${videos.length} videota · tämän kuun ansiot ${formatEuros(earnings ? earnings.total : 0)} (demo)</p>
+          <p class="meta">${formatCount(creator.subscribers)} tilaajaa · ${videos.length} videota · tämän kuun ansiot ${formatEuros(earnings ? earnings.total : 0)} (demo)</p>
           <p>${escapeHtml(creator.bio || "")}</p>
         </div>
-        <button class="pill ${isSubscribed ? "" : "dark"}" id="channel-subscribe">${isSubscribed ? "Tilattu" : "Tilaa"}</button>
+        ${headButton}
       </div>
       ${videoList}`;
 
-        document.getElementById("channel-subscribe").addEventListener("click", () => {
-            toggleSubscription(creatorId);
-            render({ keepScroll: true });
-        });
+        const subscribeButton = document.getElementById("channel-subscribe");
+        if (subscribeButton) {
+            subscribeButton.addEventListener("click", async () => {
+                await toggleSubscription(creatorId);
+                render({ keepScroll: true });
+            });
+        }
+    }
+
+
+    /* ---------- Profiilin muokkaus ---------- */
+
+    function renderProfilePage() {
+        if (!state.user) {
+            app.innerHTML = '<div class="empty">Kirjaudu sisään muokataksesi profiilia.</div>';
+            openAuthModal("login");
+            return;
+        }
+
+        const profile = getCreator(state.user.id);
+
+        app.innerHTML = `
+      <h1 class="page-title">Oma profiili</h1>
+      <p class="meta intro">Kanavan nimi ja kuvaus näkyvät kaikille. Sähköpostiosoitteesi ei näy muille.</p>
+
+      <form class="form" id="profile-form" novalidate>
+        <label>Sähköposti<input type="text" value="${escapeHtml(state.user.email)}" disabled></label>
+        <label>Kanavan nimi<input id="profile-name" type="text" maxlength="40" value="${escapeHtml(profile.name)}"></label>
+        <label>Kanavan kuvaus<textarea id="profile-bio" maxlength="300">${escapeHtml(profile.bio || "")}</textarea></label>
+        <label>Kanavan väri<input id="profile-hue" type="range" min="0" max="359" value="${Number(profile.hue) || 0}"></label>
+        <p class="error" id="profile-error" hidden></p>
+        <div><button class="pill accent" type="submit">Tallenna</button></div>
+      </form>`;
+
+        document.getElementById("profile-form").addEventListener("submit", saveProfile);
+    }
+
+    async function saveProfile(event) {
+        event.preventDefault();
+        const name = document.getElementById("profile-name").value.trim();
+        const bio = document.getElementById("profile-bio").value.trim();
+        const hue = Number(document.getElementById("profile-hue").value);
+        const errorElement = document.getElementById("profile-error");
+
+        if (!name) {
+            errorElement.hidden = false;
+            errorElement.textContent = "Anna kanavallesi nimi.";
+            return;
+        }
+
+        const { error } = await db.from("profiles").update({ channel_name: name, bio: bio, hue: hue }).eq("id", state.user.id);
+        if (error) {
+            console.error(error);
+            errorElement.hidden = false;
+            errorElement.textContent = "Tallennus epäonnistui. Yritä uudelleen.";
+            return;
+        }
+
+        Object.assign(getCreator(state.user.id), { name: name, bio: bio, hue: hue });
+        renderAccountArea();
+        showToast("Profiili tallennettu.");
+        window.location.hash = "c-" + state.user.id;
     }
 
 
@@ -806,7 +1220,7 @@
 
         app.innerHTML = `
       <h1 class="page-title">Näin tekijät ansaitsevat</h1>
-      <p class="meta">Demo: luvut ovat kuvitteellisia, eikä oikeaa rahaa liiku.</p>
+      <p class="meta">Demo: luvut ovat kuvitteellisia, eikä oikeaa rahaa liiku vielä.</p>
 
       <div class="boxes">
         <div class="box pool">
@@ -853,57 +1267,40 @@
     }
 
 
-    /* ---------- Latauslomake ---------- */
+    /* ---------- Latauslomake ----------
+       Vaiheessa 1 video lisätään linkkinä. Oma tiedosto tulee vaiheessa 2. */
 
     function renderUploadPage() {
-        const hasChannel = Boolean(state.creators.oma);
+        if (!state.user) {
+            app.innerHTML = '<div class="empty">Kirjaudu sisään ladataksesi videoita.</div>';
+            openAuthModal("login");
+            return;
+        }
+
         const toolOptions = TOOLS.map(tool => `<option>${escapeHtml(tool)}</option>`).join("");
-        const channelField = hasChannel ? "" : '<label>Kanavasi nimi<input id="channel-name" type="text" maxlength="40"></label>';
 
         app.innerHTML = `
       <h1 class="page-title">Lataa video</h1>
-      <p class="meta intro">Tee video valitsemallasi tekoälytyökalulla ja tuo valmis tulos tänne. Demossa video näkyy vain sinulle, kunnes suljet sivun.</p>
+      <p class="meta intro">Tee video valitsemallasi tekoälytyökalulla, julkaise se esimerkiksi työkalun omassa palvelussa ja lisää tähän linkki. Oman videotiedoston lataus tulee seuraavassa vaiheessa.</p>
 
       <form class="form" id="upload-form" novalidate>
-        <div class="source-choice">
-          <button type="button" class="pill dark" data-source="file">Videotiedosto</button>
-          <button type="button" class="pill" data-source="link">Linkki</button>
-        </div>
-
-        <label id="file-field" class="drop">Valitse MP4- tai WebM-tiedosto<input id="file-input" type="file" accept="video/mp4,video/webm"></label>
-        <label id="link-field" hidden>Videon osoite<input id="url-input" type="url" placeholder="https://…"></label>
-
+        <label>Videon osoite<input id="url-input" type="url" placeholder="https://…"></label>
         <label>Otsikko<input id="title-input" type="text" maxlength="90"></label>
         <label>Kuvaus<textarea id="description-input" maxlength="600"></textarea></label>
         <label>Millä tekoälytyökalulla video tehtiin?
           <select id="tool-input"><option value="">Valitse työkalu</option>${toolOptions}</select>
         </label>
         <label>Kehote <span class="hint">Vapaaehtoinen. Kerro, millä kehotteella video syntyi.</span><input id="prompt-input" type="text" maxlength="300"></label>
-        ${channelField}
 
         <label class="check"><input type="checkbox" checked disabled>Video on tehty tekoälyllä, ja siihen lisätään pysyvä AI-merkintä.</label>
         <label class="check"><input type="checkbox" id="no-real-people">Videossa ei esiinny tunnistettavia oikeita ihmisiä ilman heidän lupaansa.</label>
         <label class="check"><input type="checkbox" id="has-rights">Minulla on oikeus julkaista tämä video.</label>
 
         <p class="error" id="form-error" hidden></p>
-        <div><button class="pill accent" type="submit">Julkaise</button></div>
+        <div><button class="pill accent" id="publish-button" type="submit">Julkaise</button></div>
       </form>`;
 
-        let source = "file";
-
-        app.querySelectorAll("[data-source]").forEach(button => {
-            button.addEventListener("click", () => {
-                source = button.dataset.source;
-                app.querySelectorAll("[data-source]").forEach(other => other.classList.toggle("dark", other === button));
-                document.getElementById("file-field").hidden = source !== "file";
-                document.getElementById("link-field").hidden = source !== "link";
-            });
-        });
-
-        document.getElementById("upload-form").addEventListener("submit", event => {
-            event.preventDefault();
-            publishVideo(source);
-        });
+        document.getElementById("upload-form").addEventListener("submit", publishVideo);
     }
 
     function showFormError(message) {
@@ -912,70 +1309,65 @@
         errorElement.textContent = message || "";
     }
 
-    // Tarkistaa lomakkeen ja palauttaa virheviestin, tai tyhjän jos kaikki on kunnossa
-    function validateUpload(source, form) {
-        if (source === "file" && !form.file) return "Valitse videotiedosto.";
-        if (source === "link" && !/^https:\/\/\S+$/.test(form.url)) return "Anna https-alkuinen osoite.";
+    function validateUpload(form) {
+        if (!/^https:\/\/\S+$/.test(form.url)) return "Anna https-alkuinen osoite.";
         if (!form.title) return "Anna videolle otsikko.";
         if (!form.tool) return "Kerro, millä työkalulla video tehtiin.";
-        if (form.needsChannelName && !form.channelName) return "Anna kanavallesi nimi.";
         if (!form.noRealPeople || !form.hasRights) return "Vahvista molemmat kohdat ennen julkaisua.";
         return "";
     }
 
-    function publishVideo(source) {
-        const channelInput = document.getElementById("channel-name");
+    async function publishVideo(event) {
+        event.preventDefault();
+
         const form = {
-            file: document.getElementById("file-input").files[0],
             url: document.getElementById("url-input").value.trim(),
             title: document.getElementById("title-input").value.trim(),
             description: document.getElementById("description-input").value.trim(),
             tool: document.getElementById("tool-input").value,
             prompt: document.getElementById("prompt-input").value.trim(),
-            needsChannelName: Boolean(channelInput),
-            channelName: channelInput ? channelInput.value.trim() : "",
             noRealPeople: document.getElementById("no-real-people").checked,
             hasRights: document.getElementById("has-rights").checked
         };
 
-        const error = validateUpload(source, form);
+        const error = validateUpload(form);
         showFormError(error);
         if (error) return;
 
-        if (!state.creators.oma) {
-            state.creators.oma = {
-                name: form.channelName,
-                bio: "Oma kanavasi.",
-                hue: Math.floor(Math.random() * 360),
-                subscribers: 0
-            };
+        const publishButton = document.getElementById("publish-button");
+        publishButton.disabled = true;
+        publishButton.textContent = "Julkaistaan…";
+
+        const { data, error: saveError } = await db
+            .from("videos")
+            .insert({
+                creator_id: state.user.id,
+                title: form.title,
+                description: form.description,
+                prompt: form.prompt,
+                tool: form.tool,
+                kind: "link",
+                url: form.url,
+                seed: Math.floor(Math.random() * 900) + 10
+            })
+            .select("*, likes(count)")
+            .single();
+
+        if (saveError) {
+            console.error(saveError);
+            showFormError("Julkaisu epäonnistui. Yritä uudelleen.");
+            publishButton.disabled = false;
+            publishButton.textContent = "Julkaise";
+            return;
         }
 
-        const newVideo = {
-            id: createVideoId(),
-            title: form.title,
-            description: form.description,
-            prompt: form.prompt,
-            tool: form.tool,
-            creator: "oma",
-            kind: source,
-            url: source === "link" ? form.url : null,
-            fileUrl: source === "file" ? URL.createObjectURL(form.file) : null,
-            seed: Math.floor(Math.random() * 900) + 10,
-            duration: 0,
-            views: 0,
-            likes: 0,
-            age: 0
-        };
-
-        state.videos.unshift(newVideo);
+        state.videos.unshift(videoFromRow(data));
         showToast("Video julkaistu!");
-        window.location.hash = "v-" + newVideo.id;
+        window.location.hash = "v-" + data.id;
     }
 
 
-    /* ---------- Sivujen vaihto ----------
-       Sivu valitaan osoitteen #-osasta, esim. #ansiot tai #v-v3majakka */
+    /* ---------- Sivujen vaihto ---------- */
 
     function readRoute() {
         const hash = decodeURIComponent(window.location.hash.slice(1));
@@ -991,7 +1383,8 @@
         tykatyt: renderLikedPage,
         ansiot: renderEarningsPage,
         saannot: renderRulesPage,
-        lataa: renderUploadPage
+        lataa: renderUploadPage,
+        profiili: renderProfilePage
     };
 
     function render(options = {}) {
@@ -999,6 +1392,7 @@
         const route = readRoute();
 
         renderSidebar(route.page);
+        renderAccountArea();
         document.body.classList.remove("sidebar-open");
 
         if (route.page === "v") {
@@ -1027,7 +1421,6 @@
         }
     }
 
-    // Kun hakukenttä tyhjennetään, näytetään taas kaikki videot
     function clearSearchWhenEmpty(event) {
         if (!event.target.value && state.searchText) {
             state.searchText = "";
@@ -1035,13 +1428,73 @@
         }
     }
 
-    document.getElementById("search-form").addEventListener("submit", runSearch);
-    document.getElementById("search-input").addEventListener("input", clearSearchWhenEmpty);
-    document.getElementById("menu-button").addEventListener("click", toggleSidebar);
-    document.getElementById("scrim").addEventListener("click", () => document.body.classList.remove("sidebar-open"));
-    themeButton.addEventListener("click", toggleTheme);
-    window.addEventListener("hashchange", () => render());
+    function bindEvents() {
+        document.getElementById("search-form").addEventListener("submit", runSearch);
+        document.getElementById("search-input").addEventListener("input", clearSearchWhenEmpty);
+        document.getElementById("menu-button").addEventListener("click", toggleSidebar);
+        document.getElementById("scrim").addEventListener("click", () => document.body.classList.remove("sidebar-open"));
+        themeButton.addEventListener("click", toggleTheme);
+        window.addEventListener("hashchange", () => render());
 
-    updateThemeButton();
-    render();
+        // Kirjautuminen
+        document.getElementById("login-button").addEventListener("click", () => openAuthModal("login"));
+        document.getElementById("auth-close").addEventListener("click", closeAuthModal);
+        document.getElementById("auth-form").addEventListener("submit", submitAuthForm);
+        document.querySelectorAll("[data-auth-mode]").forEach(button => {
+            button.addEventListener("click", () => {
+                setAuthMode(button.dataset.authMode);
+                showAuthMessage("", "");
+            });
+        });
+        document.getElementById("auth-modal").addEventListener("click", event => {
+            if (event.target.id === "auth-modal") closeAuthModal();
+        });
+
+        // Oma tili -valikko
+        document.getElementById("account-button").addEventListener("click", toggleAccountMenu);
+        document.getElementById("logout-button").addEventListener("click", logOut);
+        document.getElementById("account-menu").addEventListener("click", event => {
+            if (event.target.tagName === "A") closeAccountMenu();
+        });
+        document.addEventListener("click", event => {
+            if (!event.target.closest("#account-wrap")) closeAccountMenu();
+        });
+
+        document.addEventListener("keydown", event => {
+            if (event.key === "Escape") {
+                closeAuthModal();
+                closeAccountMenu();
+            }
+        });
+    }
+
+    async function start() {
+        bindEvents();
+        updateThemeButton();
+        render();
+
+        if (!db) {
+            await loadData();
+            state.loadError = "Supabase-avaimet puuttuvat script.js-tiedoston alusta, joten näytetään vain esimerkkivideot.";
+            render({ keepScroll: true });
+            return;
+        }
+
+        // Kun kirjautumistila muuttuu (sisään, ulos, sähköpostin vahvistus), haetaan tiedot uudelleen
+        let lastUserId;
+        db.auth.onAuthStateChange((event, session) => {
+            const user = session ? session.user : null;
+            const userId = user ? user.id : null;
+            if (userId === lastUserId) return;
+            lastUserId = userId;
+            state.user = user;
+            // Odotetaan hetki, ettei Supabasen omaa käsittelyä estetä
+            setTimeout(async () => {
+                await loadData();
+                render({ keepScroll: true });
+            }, 0);
+        });
+    }
+
+    start();
 })();
