@@ -126,6 +126,24 @@ svg {
     box-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 
+/* A visible reminder that the connected service is still a preview. */
+.preview-banner {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 4px;
+    padding: 9px 18px;
+    border-bottom: 1px solid color-mix(in srgb, var(--warn) 34%, transparent);
+    background: color-mix(in srgb, var(--warn) 9%, transparent);
+    color: var(--warn);
+    text-align: center;
+    font-size: 0.82rem;
+}
+
+.preview-banner [lang] { display: none; }
+html[lang="fi"] .preview-banner [lang="fi"],
+html[lang="en"] .preview-banner [lang="en"] { display: inline; }
+
 /* Lasipinnat: läpikuultava tausta, sumennus ja ohut reunus */
 .description,
 .box,

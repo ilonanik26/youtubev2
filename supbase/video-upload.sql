@@ -32,6 +32,8 @@ create policy "Lataus omaan kansioon" on storage.objects for
 insert to authenticated with check (
         bucket_id = 'videos'
         and (storage.foldername(name)) [1] = auth.uid()::text
+        and array_length(storage.foldername(name), 1) = 1
+        and public.uploads_enabled()
     );
 drop policy if exists "Omien tiedostojen näkyminen" on storage.objects;
 create policy "Omien tiedostojen näkyminen" on storage.objects for
@@ -57,15 +59,17 @@ alter table public.videos
 add constraint videos_file_url_check check (
         kind <> 'file'
         or (
-            url like 'https://bemdurspadidamyhkkgc.supabase.co/storage/v1/object/public/videos/%'
+            url is not null
             and storage_path is not null
+            and url = 'https://bemdurspadidamyhkkgc.supabase.co/storage/v1/object/public/videos/' || storage_path
+            and storage_path like creator_id::text || '/%'
         )
     );
 alter table public.videos drop constraint if exists videos_thumbnail_url_check;
 alter table public.videos
 add constraint videos_thumbnail_url_check check (
         thumbnail_url is null
-        or thumbnail_url like 'https://bemdurspadidamyhkkgc.supabase.co/storage/v1/object/public/videos/%'
+        or thumbnail_url like 'https://bemdurspadidamyhkkgc.supabase.co/storage/v1/object/public/videos/' || creator_id::text || '/%'
     );
 -- Tiedostopolun pitää olla lataajan omassa kansiossa
 alter table public.videos drop constraint if exists videos_storage_path_check;

@@ -23,6 +23,12 @@
     const CREATOR_SHARE = 0.9;   // tekijä saa 90 % tipeistä
     const THEME_KEY = "luoma-theme";
     const MIN_PASSWORD_LENGTH = 8;
+    // Keep this on until the backend policies, moderation workflow, privacy notice,
+    // and launch review are complete. This is a UI guard, not a substitute for RLS.
+    const PREVIEW_MODE = true;
+    // Keep account deletion unavailable until a server endpoint removes Storage
+    // objects and the Auth account through a verified, recoverable workflow.
+    const SERVER_ACCOUNT_DELETION_READY = false;
 
 
     /* ---------- Kielet ja käännökset ----------
@@ -43,6 +49,15 @@
             "Lataa": "Upload",
             "Kieli": "Language",
             "Vaihda vaalea tai tumma tila": "Switch light or dark mode",
+            "Rekisteröityminen on suljettu ennakkoversiossa.": "Sign-up is disabled in this preview.",
+            "Luoma on vain luettava ennakkoversio; kirjautuminen ja tallentavat toiminnot on suljettu.": "Luoma is a read-only preview; sign-in and changes are disabled.",
+            "Profiili- ja tilitoiminnot eivät ole käytössä ennakkoversiossa.": "Profile and account actions are unavailable in this preview.",
+            "Tilin poisto ei ole käytössä ennen kuin palvelinpuolen tiedostojen poisto on valmis.": "Account deletion stays disabled until server-side file cleanup is ready.",
+            "Videolataukset ovat suljettuina ennakkoversiossa.": "Video uploads are disabled in this preview.",
+            "Älä lähetä oikeita videoita tai henkilötietoja ennen kuin palvelun suojaus, ilmoitusten käsittely ja käyttöehdot ovat valmiit.": "Do not submit real videos or personal information until security, content reporting, and terms are ready.",
+            "Ilmoitukset eivät ole vielä käytössä tässä ennakkoversiossa.": "Content reporting is not active in this preview.",
+            "Tallennettujen videoiden poistaminen epäonnistui. Tiliä ei poistettu.": "Could not remove your stored videos. Your account was not deleted.",
+            "Tallennetun videon poistaminen epäonnistui.": "Could not remove the stored video.",
             "Vaihda vaaleaan tilaan": "Switch to light mode",
             "Vaihda tummaan tilaan": "Switch to dark mode",
             "Kirjaudu": "Log in",
@@ -480,6 +495,10 @@
 
     // Varmistaa, että käyttäjä on kirjautunut. Jos ei ole, avaa kirjautumisikkunan.
     function requireLogin(message) {
+        if (PREVIEW_MODE) {
+            showToast(t("Luoma on vain luettava ennakkoversio; kirjautuminen ja tallentavat toiminnot on suljettu."));
+            return false;
+        }
         if (state.user) return true;
         showToast(message || t("Kirjaudu sisään jatkaaksesi."));
         openAuthModal("login");
@@ -490,8 +509,11 @@
     /* ---------- Supabase: yhteys ja tietojen haku ---------- */
 
     const isConfigured = !SUPABASE_URL.startsWith("LIITÄ") && !SUPABASE_KEY.startsWith("LIITÄ");
+    const clientOptions = PREVIEW_MODE
+        ? { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } }
+        : {};
     const db = isConfigured && window.supabase
-        ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY)
+        ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, clientOptions)
         : null;
 
     // Muuttaa tietokannan videorivin sovelluksen käyttämään muotoon
@@ -575,6 +597,14 @@
     let authMode = "login";
 
     function openAuthModal(mode) {
+        if (PREVIEW_MODE) {
+            showToast(t("Luoma on vain luettava ennakkoversio; kirjautuminen ja tallentavat toiminnot on suljettu."));
+            return;
+        }
+        if (mode === "signup" && PREVIEW_MODE) {
+            showToast(t("Rekisteröityminen on suljettu ennakkoversiossa."));
+            return;
+        }
         if (!db) {
             showToast(t("Kirjautuminen ei ole vielä käytössä: Supabase-avaimet puuttuvat."));
             return;
@@ -606,6 +636,10 @@
     };
 
     function setAuthMode(mode) {
+        if (mode === "signup" && PREVIEW_MODE) {
+            showToast(t("Rekisteröityminen on suljettu ennakkoversiossa."));
+            mode = "login";
+        }
         authMode = AUTH_MODES[mode] ? mode : "login";
         const isSignup = authMode === "signup";
         const isNewPassword = authMode === "newpassword";
@@ -617,6 +651,8 @@
         document.getElementById("auth-password").autocomplete = isSignup || isNewPassword ? "new-password" : "current-password";
 
         show("auth-tabs", authMode === "login" || isSignup);
+        const signupTab = document.querySelector('[data-auth-mode="signup"]');
+        if (signupTab) signupTab.hidden = PREVIEW_MODE;
         show("auth-channel-field", isSignup);
         show("auth-email-field", !isNewPassword);
         show("auth-password-field", authMode !== "reset");
@@ -696,6 +732,10 @@
 
     async function submitAuthForm(event) {
         event.preventDefault();
+        if (authMode === "signup" && PREVIEW_MODE) {
+            showAuthMessage(t("Rekisteröityminen on suljettu ennakkoversiossa."), "");
+            return;
+        }
         const email = document.getElementById("auth-email").value.trim();
         const password = document.getElementById("auth-password").value;
         const channelName = document.getElementById("auth-channel").value.trim();
@@ -794,6 +834,12 @@
     function renderAccountArea() {
         const loginButton = document.getElementById("login-button");
         const accountWrap = document.getElementById("account-wrap");
+
+        if (PREVIEW_MODE) {
+            loginButton.hidden = true;
+            accountWrap.hidden = true;
+            return;
+        }
 
         if (!state.user) {
             loginButton.hidden = false;
@@ -1159,14 +1205,14 @@
     // Katselu lasketaan vain kirjautuneelle ja muun kuin oman videon katsojalle.
     // Tietokanta tarkistaa saman ja laskee saman katsojan vain kerran päivässä.
     async function addView(video) {
-        if (!state.user || isOwnVideo(video)) return;
+        if (PREVIEW_MODE || !state.user || isOwnVideo(video) || video.isExample) return;
+        const { data: counted, error } = await db.rpc("increment_views", { target_video: video.id });
+        if (error || !counted) return;
+
         video.views = (video.views || 0) + 1;
         document.querySelectorAll(`[data-views="${video.id}"]`).forEach(element => {
             element.textContent = formatCount(video.views);
         });
-        if (db && !video.isExample) {
-            await db.rpc("increment_views", { video_id: video.id });
-        }
     }
 
     // Esimerkkivideo tai linkki: piirretty animaatio omilla ohjaimilla
@@ -1437,21 +1483,6 @@
         }
 
         state.tips.push({ creator: video.creator, amount: amount });
-
-        if (!video.isExample) {
-            const { error } = await db.from("tips").insert({
-                video_id: video.id,
-                creator_id: video.creator,
-                from_user: state.user.id,
-                amount: amount
-            });
-            if (error) {
-                console.error(error);
-                showToast(t("Tippiä ei voitu tallentaa."));
-                return;
-            }
-        }
-
         const name = getCreator(video.creator).name;
         showToast(t("Kiitos! {name} saa {amount} (demo, rahaa ei siirry).", { name: name, amount: formatEuros(amount * CREATOR_SHARE) }));
     }
@@ -1467,6 +1498,10 @@
 
     // Ilmoitus tallentuu tietokantaan. Sen näkee vain ylläpito Supabasesta.
     async function reportVideo(video) {
+        if (PREVIEW_MODE) {
+            showToast(t("Ilmoitukset eivät ole vielä käytössä tässä ennakkoversiossa."));
+            return;
+        }
         if (!requireLogin(t("Kirjaudu sisään ilmoittaaksesi videosta."))) return;
         if (!video.isExample) {
             const { error } = await db.from("reports").insert({ video_id: video.id, reporter_id: state.user.id });
@@ -1484,13 +1519,18 @@
     }
 
     async function deleteVideo(video) {
+        // Remove the public object first. If storage refuses, keep the video row
+        // so the owner can retry instead of leaving an untracked public file.
+        if (video.storagePath && !(await removeStoredFiles(video))) {
+            showToast(t("Tallennetun videon poistaminen epäonnistui."));
+            return;
+        }
         const { error } = await db.from("videos").delete().eq("id", video.id);
         if (error) {
             console.error(error);
             showToast(t("Videota ei voitu poistaa."));
             return;
         }
-        if (video.storagePath) await removeStoredFiles(video);
         state.videos = state.videos.filter(other => other.id !== video.id);
         showToast(t("Video poistettu."));
         window.location.hash = "";
@@ -1685,6 +1725,10 @@
     /* ---------- Profiilin muokkaus ---------- */
 
     function renderProfilePage() {
+        if (PREVIEW_MODE) {
+            app.innerHTML = `<div class="empty">${t("Profiili- ja tilitoiminnot eivät ole käytössä ennakkoversiossa.")}</div>`;
+            return;
+        }
         if (!state.user) {
             app.innerHTML = `<div class="empty">${t("Kirjaudu sisään muokataksesi profiilia.")}</div>`;
             if (!state.loading) openAuthModal("login");   // ei avata ennen kuin kirjautuminen on tarkistettu
@@ -1692,6 +1736,9 @@
         }
 
         const profile = getCreator(state.user.id);
+        const deletionNote = SERVER_ACCOUNT_DELETION_READY
+            ? ""
+            : `<p class="meta">${t("Tilin poisto ei ole käytössä ennen kuin palvelinpuolen tiedostojen poisto on valmis.")}</p>`;
 
         app.innerHTML = `
       <h1 class="page-title">${t("Oma")} <span class="gradient-text">${t("profiili")}</span></h1>
@@ -1709,7 +1756,8 @@
       <section class="danger-zone">
         <h2>${t("Poista tili")}</h2>
         <p class="meta">${t("Poistaa pysyvästi tilisi, kanavasi, videosi, tykkäyksesi ja tilauksesi. Tätä ei voi perua.")}</p>
-        <button class="pill" id="delete-account-button">${t("Poista tili")}</button>
+            ${deletionNote}
+            <button class="pill" id="delete-account-button" ${SERVER_ACCOUNT_DELETION_READY ? "" : "disabled"}>${t("Poista tili")}</button>
       </section>`;
 
         document.getElementById("profile-form").addEventListener("submit", saveProfile);
@@ -1746,6 +1794,10 @@
 
     // Ensimmäinen painallus kysyy varmistuksen, toinen poistaa tilin
     async function deleteAccount(event) {
+        if (!SERVER_ACCOUNT_DELETION_READY) {
+            showToast(t("Tilin poisto ei ole käytössä ennen kuin palvelinpuolen tiedostojen poisto on valmis."));
+            return;
+        }
         const button = event.currentTarget;
         if (!button.dataset.confirm) {
             button.dataset.confirm = "yes";
@@ -1756,10 +1808,33 @@
 
         button.disabled = true;
 
-        // Poistetaan ensin kaikki omat tiedostot tallennustilasta
-        const { data: files } = await db.storage.from(STORAGE_BUCKET).list(state.user.id, { limit: 1000 });
-        if (files && files.length) {
-            await db.storage.from(STORAGE_BUCKET).remove(files.map(file => `${state.user.id}/${file.name}`));
+        // Poista kaikki käyttäjän tiedostot erissä. Älä poista auth-tiliä, jos
+        // listaus tai tiedostojen poisto epäonnistuu: muuten julkisia orpotiedostoja jää.
+        const storage = db.storage.from(STORAGE_BUCKET);
+        let cleanupPasses = 0;
+        while (true) {
+            cleanupPasses += 1;
+            if (cleanupPasses > 100) {
+                button.disabled = false;
+                showToast(t("Tallennettujen videoiden poistaminen epäonnistui. Tiliä ei poistettu."));
+                return;
+            }
+            const { data: files, error: listError } = await storage.list(state.user.id, { limit: 100 });
+            if (listError) {
+                console.error(listError);
+                button.disabled = false;
+                showToast(t("Tallennettujen videoiden poistaminen epäonnistui. Tiliä ei poistettu."));
+                return;
+            }
+            if (!files || files.length === 0) break;
+
+            const { error: removeError } = await storage.remove(files.map(file => `${state.user.id}/${file.name}`));
+            if (removeError) {
+                console.error(removeError);
+                button.disabled = false;
+                showToast(t("Tallennettujen videoiden poistaminen epäonnistui. Tiliä ei poistettu."));
+                return;
+            }
         }
 
         const { error } = await db.rpc("delete_own_account");
@@ -1878,6 +1953,10 @@
     let selectedFile = null;
 
     function renderUploadPage() {
+        if (PREVIEW_MODE) {
+            app.innerHTML = `<div class="empty"><b>${t("Videolataukset ovat suljettuina ennakkoversiossa.")}</b><p>${t("Älä lähetä oikeita videoita tai henkilötietoja ennen kuin palvelun suojaus, ilmoitusten käsittely ja käyttöehdot ovat valmiit.")}</p></div>`;
+            return;
+        }
         if (!state.user) {
             app.innerHTML = `<div class="empty">${t("Kirjaudu sisään ladataksesi videoita.")}</div>`;
             if (!state.loading) openAuthModal("login");   // ei avata ennen kuin kirjautuminen on tarkistettu
@@ -2095,6 +2174,10 @@
 
     async function publishVideo(event) {
         event.preventDefault();
+        if (PREVIEW_MODE) {
+            showToast(t("Videolataukset ovat suljettuina ennakkoversiossa."));
+            return;
+        }
 
         const form = {
             mode: getUploadMode(),
@@ -2159,8 +2242,14 @@
         const marker = `/storage/v1/object/public/${STORAGE_BUCKET}/`;
         const paths = [video.storagePath];
         if (video.thumbnail && video.thumbnail.includes(marker)) paths.push(video.thumbnail.split(marker)[1]);
-        const { error } = await db.storage.from(STORAGE_BUCKET).remove(paths.filter(Boolean));
-        if (error) console.error(error);
+        const uniquePaths = [...new Set(paths.filter(Boolean))];
+        if (!uniquePaths.length) return true;
+        const { error } = await db.storage.from(STORAGE_BUCKET).remove(uniquePaths);
+        if (error) {
+            console.error(error);
+            return false;
+        }
+        return true;
     }
 
 
@@ -2282,6 +2371,14 @@
         translateStaticTexts();
         updateThemeButton();
         render();
+
+        if (PREVIEW_MODE) {
+            state.user = null;
+            await loadData();
+            if (!db) state.loadError = "Supabase-yhteys ei ole käytössä, joten näytetään vain esimerkkivideot.";
+            render({ keepScroll: true });
+            return;
+        }
 
         if (!db) {
             await loadData();

@@ -70,6 +70,9 @@ update public.videos
 set views = views + 1
 where id = video_id;
 $$;
+-- Do not expose this first-stage placeholder to browser roles. The security
+-- migration installs the authenticated once-per-day implementation.
+revoke all on function public.increment_views(uuid) from public, anon, authenticated;
 -- ---------- Tykkäykset ----------
 create table if not exists public.likes (
     user_id uuid not null references public.profiles (id) on delete cascade,
@@ -94,6 +97,32 @@ create table if not exists public.tips (
     amount integer not null check (amount in (1, 3, 5)),
     created_at timestamptz not null default now()
 );
+
+-- Release controls are closed by default. Change these only after the backend,
+-- moderation flow, and public-facing terms have been reviewed.
+create table if not exists public.platform_settings (
+    singleton boolean primary key default true check (singleton),
+    uploads_enabled boolean not null default false,
+    reports_enabled boolean not null default false
+);
+insert into public.platform_settings (singleton, uploads_enabled, reports_enabled)
+values (true, false, false)
+on conflict (singleton) do nothing;
+alter table public.platform_settings enable row level security;
+revoke all on public.platform_settings from anon, authenticated;
+
+create or replace function public.uploads_enabled() returns boolean
+language sql stable security definer set search_path = '' as $$
+    select coalesce((select uploads_enabled from public.platform_settings where singleton), false);
+$$;
+create or replace function public.reports_enabled() returns boolean
+language sql stable security definer set search_path = '' as $$
+    select coalesce((select reports_enabled from public.platform_settings where singleton), false);
+$$;
+revoke all on function public.uploads_enabled() from public, anon;
+revoke all on function public.reports_enabled() from public, anon;
+grant execute on function public.uploads_enabled() to authenticated;
+grant execute on function public.reports_enabled() to authenticated;
 -- ---------- Suojaukset (Row Level Security) ----------
 -- Kaikki saavat lukea. Kukin saa muuttaa vain omia tietojaan.
 alter table public.profiles enable row level security;
@@ -115,6 +144,7 @@ create policy "Oman videon lisäys" on public.videos for
 insert with check (
         auth.uid() = creator_id
         and views = 0
+        and public.uploads_enabled()
     );
 drop policy if exists "Oman videon muokkaus" on public.videos;
 create policy "Oman videon muokkaus" on public.videos for
@@ -141,8 +171,7 @@ drop policy if exists "Tipit näkyvät kaikille" on public.tips;
 create policy "Tipit näkyvät kaikille" on public.tips for
 select using (true);
 drop policy if exists "Oma tippi" on public.tips;
-create policy "Oma tippi" on public.tips for
-insert with check (auth.uid() = from_user);
+-- Browser clients cannot create tip records. A future trusted payment webhook may.
 -- ---------- Käyttöoikeudet sivulle ----------
 -- Suojaussäännöt (yllä) rajaavat silti, mitä kukin saa tehdä.
 grant usage on schema public to anon,
@@ -160,6 +189,4 @@ grant insert,
 grant insert,
     delete on public.likes,
     public.subscriptions to authenticated;
-grant insert on public.tips to authenticated;
-grant execute on function public.increment_views(uuid) to anon,
-    authenticated;
+revoke insert on public.tips from anon, authenticated;
