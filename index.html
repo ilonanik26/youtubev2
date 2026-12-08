@@ -5,6 +5,13 @@
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <title>Luoma</title>
 
+        <!-- Turvallisuus: selain lataa koodia ja tietoa vain näistä osoitteista.
+       Jos joku saisi ujutettua sivulle vierasta koodia, selain ei aja sitä.
+       HUOM: jos muutat alla olevaa teema-skriptiä, sen sha256-tarkiste pitää päivittää. -->
+        <meta http-equiv="Content-Security-Policy"
+            content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net 'sha256-tt+Dzx3f2lL6Ty6V4jwJNwD2ZrRuUm56w21slNO7DrI='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://bemdurspadidamyhkkgc.supabase.co; media-src 'self' blob: https://bemdurspadidamyhkkgc.supabase.co; connect-src https://bemdurspadidamyhkkgc.supabase.co wss://bemdurspadidamyhkkgc.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'">
+        <meta name="referrer" content="strict-origin-when-cross-origin">
+
         <!-- Otetaan tallennettu teema käyttöön heti, ettei sivu välähdä väärän värisenä.
        Staattiset tekstit käännetään script.js:ssä (data-i18n-merkinnät). -->
         <script>
@@ -127,7 +134,7 @@
                 </button>
                 <h2 id="auth-title">Kirjaudu sisään</h2>
 
-                <div class="auth-tabs">
+                <div class="auth-tabs" id="auth-tabs">
                     <button type="button" class="chip active"
                         data-auth-mode="login" data-i18n>Kirjaudu</button>
                     <button type="button" class="chip" data-auth-mode="signup"
@@ -139,10 +146,11 @@
                             data-i18n>Kanavasi nimi</span><input
                             id="auth-channel" type="text" maxlength="40"
                             autocomplete="nickname"></label>
-                    <label><span data-i18n>Sähköposti</span><input
-                            id="auth-email" type="email"
-                            autocomplete="email"></label>
-                    <label><span data-i18n>Salasana</span>
+                    <label id="auth-email-field"><span
+                            data-i18n>Sähköposti</span><input id="auth-email"
+                            type="email" autocomplete="email"></label>
+                    <label id="auth-password-field"><span
+                            id="auth-password-label">Salasana</span>
                         <span class="password-wrap">
                             <input id="auth-password" type="password"
                                 autocomplete="current-password" minlength="8">
@@ -151,6 +159,8 @@
                                 aria-label="Näytä salasana">Näytä</button>
                         </span>
                     </label>
+                    <button type="button" class="link-button" id="forgot-button"
+                        data-i18n>Unohtuiko salasana?</button>
 
                     <!-- Salasanan vaatimukset: näkyvät vain tiliä luodessa ja päivittyvät kirjoittaessa -->
                     <ul class="password-rules" id="password-rules" hidden>
@@ -181,13 +191,18 @@
                     <p class="notice" id="auth-notice" hidden></p>
                     <button class="pill accent auth-submit" id="auth-submit"
                         type="submit">Kirjaudu</button>
+                    <button type="button" class="link-button" id="back-to-login"
+                        data-i18n hidden>Takaisin kirjautumiseen</button>
                 </form>
             </div>
         </div>
 
         <!-- Supabase-kirjasto: hoitaa käyttäjätilit ja tietokannan -->
+        <!-- Versio on lukittu, ja integrity-tarkiste varmistaa, ettei tiedostoa ole muutettu matkalla -->
         <script
-            src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+            src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
+            integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV"
+            crossorigin="anonymous"></script>
         <script src="script.js"></script>
     </body>
 </html>

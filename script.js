@@ -100,6 +100,23 @@
             "Tervetuloa, {name}!": "Welcome, {name}!",
             "Kirjauduit sisään.": "You are logged in.",
             "Kirjauduit ulos.": "You are logged out.",
+            "Unohtuiko salasana?": "Forgot your password?",
+            "Takaisin kirjautumiseen": "Back to login",
+            "Palauta salasana": "Reset password",
+            "Lähetä palautuslinkki": "Send reset link",
+            "Uusi salasana": "New password",
+            "Tallenna uusi salasana": "Save new password",
+            "Jos osoitteella on tili, lähetimme siihen linkin salasanan vaihtamiseen.": "If this address has an account, we sent it a link to change the password.",
+            "Salasana vaihdettu.": "Password changed.",
+            "Uuden salasanan pitää olla eri kuin vanha.": "The new password must be different from the old one.",
+            "Kirjaudu sisään ilmoittaaksesi videosta.": "Log in to report this video.",
+            "Olet jo ilmoittanut tästä videosta.": "You have already reported this video.",
+            "Ilmoitusta ei voitu lähettää.": "Could not send the report.",
+            "Poista tili": "Delete account",
+            "Poistaa pysyvästi tilisi, kanavasi, videosi, tykkäyksesi ja tilauksesi. Tätä ei voi perua.": "Permanently deletes your account, channel, videos, likes and subscriptions. This cannot be undone.",
+            "Vahvista: poista tili pysyvästi": "Confirm: delete account permanently",
+            "Tilin poisto epäonnistui. Yritä uudelleen.": "Deleting the account failed. Please try again.",
+            "Tilisi ja kaikki tietosi on poistettu.": "Your account and all your data have been deleted.",
 
             // Videot ja listat
             "Tuntematon tekijä": "Unknown creator",
@@ -215,13 +232,13 @@
             // Tietosuoja
             "Tietosuojaseloste": "Privacy policy",
             "Keräämme vain sen, mitä palvelun käyttö vaatii. Emme myy tietojasi emmekä näytä seurantaan perustuvia mainoksia.": "We only collect what the service needs. We don't sell your data or show tracking-based ads.",
-            "<b>Mitä tietoja tallennetaan.</b> Sähköpostiosoite, kanavan nimi, lataamasi videot, tykkäykset, tilaukset ja tipit sekä aika, jolloin hyväksyit säännöt.": "<b>What we store.</b> Your email address, channel name, uploaded videos, likes, subscriptions and tips, and the time you accepted the rules.",
+            "<b>Mitä tietoja tallennetaan.</b> Sähköpostiosoite, kanavan nimi, lataamasi videot, tykkäykset, tilaukset, tipit ja ilmoitukset, katsomasi videot päivän tarkkuudella (jotta katselut lasketaan reilusti) sekä aika, jolloin hyväksyit säännöt.": "<b>What we store.</b> Your email address, channel name, uploaded videos, likes, subscriptions, tips and reports, which videos you watched on which day (so views are counted fairly), and the time you accepted the rules.",
             "<b>Salasana.</b> Salasanasi salataan kirjautumispalvelussa. Kukaan, ei myöskään ylläpito, näe sitä.": "<b>Password.</b> Your password is encrypted by the login service. Nobody, not even the admins, can see it.",
             "<b>Miksi.</b> Tietoja käytetään vain tilisi ylläpitoon, videoiden näyttämiseen ja tekijöiden ansioiden laskemiseen.": "<b>Why.</b> The data is used only to run your account, show videos and calculate creator earnings.",
             "<b>Missä tiedot ovat.</b> Tiedot säilytetään Supabase-palvelussa. Pääsy on rajattu niin, että voit muuttaa vain omia tietojasi.": "<b>Where it is kept.</b> The data is stored in Supabase. Access is restricted so you can only change your own data.",
             "<b>Maksut.</b> Kun rahansiirrot otetaan käyttöön, maksukortti- ja pankkitiedot käsittelee Stripe. Ne eivät tallennu Luomaan.": "<b>Payments.</b> When payments are enabled, card and bank details are handled by Stripe. They are not stored in Luoma.",
             "<b>Selaimeen tallennettava tieto.</b> Selaimesi muistaa valitsemasi vaalean tai tumman tilan, kielen ja kirjautumisesi. Seurantaevästeitä ei käytetä.": "<b>Data stored in your browser.</b> Your browser remembers your light or dark mode, language and login. No tracking cookies are used.",
-            "<b>Oikeutesi.</b> Voit katsoa, korjata ja poistaa tietosi. Kanavan nimen voi muuttaa profiilisivulla ja videot voi poistaa itse. Koko tilin poistoa varten ota yhteyttä ylläpitoon.": "<b>Your rights.</b> You can view, correct and delete your data. You can change your channel name on the profile page and delete your own videos. To delete your whole account, contact the admins.",
+            "<b>Oikeutesi.</b> Voit katsoa, korjata ja poistaa tietosi. Kanavan nimen voi muuttaa profiilisivulla ja videot voi poistaa itse. Koko tilin voi poistaa profiilisivulla.": "<b>Your rights.</b> You can view, correct and delete your data. You can change your channel name on the profile page and delete your own videos. You can delete your whole account on the profile page.",
 
             // Lataus
             "Kirjaudu sisään ladataksesi videoita.": "Log in to upload videos.",
@@ -552,7 +569,8 @@
         setAuthMode(mode);
         showAuthMessage("", "");
         document.getElementById("auth-modal").hidden = false;
-        document.getElementById(mode === "signup" ? "auth-channel" : "auth-email").focus();
+        const firstField = { signup: "auth-channel", newpassword: "auth-password" }[mode] || "auth-email";
+        document.getElementById(firstField).focus();
     }
 
     function closeAuthModal() {
@@ -564,22 +582,43 @@
         document.getElementById("auth-age").checked = false;
     }
 
+    /* Ikkunan tilat:
+       login = kirjautuminen, signup = uusi tili,
+       reset = salasanan palautuslinkin tilaus, newpassword = uuden salasanan asetus linkin kautta */
+    const AUTH_MODES = {
+        login: { title: "Kirjaudu sisään", submit: "Kirjaudu" },
+        signup: { title: "Luo tili", submit: "Luo tili" },
+        reset: { title: "Palauta salasana", submit: "Lähetä palautuslinkki" },
+        newpassword: { title: "Uusi salasana", submit: "Tallenna uusi salasana" }
+    };
+
     function setAuthMode(mode) {
-        authMode = mode;
-        const isSignup = mode === "signup";
-        document.getElementById("auth-title").textContent = isSignup ? t("Luo tili") : t("Kirjaudu sisään");
-        document.getElementById("auth-submit").textContent = isSignup ? t("Luo tili") : t("Kirjaudu");
-        document.getElementById("auth-channel-field").hidden = !isSignup;
-        document.getElementById("auth-password").autocomplete = isSignup ? "new-password" : "current-password";
-        document.getElementById("password-rules").hidden = !isSignup;
-        document.getElementById("signup-checks").hidden = !isSignup;
+        authMode = AUTH_MODES[mode] ? mode : "login";
+        const isSignup = authMode === "signup";
+        const isNewPassword = authMode === "newpassword";
+        const show = (id, visible) => { document.getElementById(id).hidden = !visible; };
+
+        document.getElementById("auth-title").textContent = t(AUTH_MODES[authMode].title);
+        document.getElementById("auth-submit").textContent = t(AUTH_MODES[authMode].submit);
+        document.getElementById("auth-password-label").textContent = isNewPassword ? t("Uusi salasana") : t("Salasana");
+        document.getElementById("auth-password").autocomplete = isSignup || isNewPassword ? "new-password" : "current-password";
+
+        show("auth-tabs", authMode === "login" || isSignup);
+        show("auth-channel-field", isSignup);
+        show("auth-email-field", !isNewPassword);
+        show("auth-password-field", authMode !== "reset");
+        show("forgot-button", authMode === "login");
+        show("password-rules", isSignup || isNewPassword);
+        show("signup-checks", isSignup);
+        show("back-to-login", authMode === "reset");
+
         updatePasswordRules();
         const toggle = document.getElementById("password-toggle");
         const isVisible = document.getElementById("auth-password").type === "text";
         toggle.textContent = isVisible ? t("Piilota") : t("Näytä");
         toggle.setAttribute("aria-label", isVisible ? t("Piilota salasana") : t("Näytä salasana"));
         document.querySelectorAll("[data-auth-mode]").forEach(button => {
-            button.classList.toggle("active", button.dataset.authMode === mode);
+            button.classList.toggle("active", button.dataset.authMode === authMode);
         });
     }
 
@@ -628,6 +667,7 @@
         if (message.includes("invalid login")) return t("Sähköposti tai salasana on väärin.");
         if (message.includes("email not confirmed")) return t("Vahvista ensin sähköpostisi. Linkki lähetettiin sinulle.");
         if (message.includes("already registered")) return t("Tällä sähköpostilla on jo tili. Kirjaudu sisään.");
+        if (message.includes("different from the old")) return t("Uuden salasanan pitää olla eri kuin vanha.");
         if (message.includes("should contain")) {
             return message.includes("!@#")
                 ? t("Salasanassa pitää olla pieni kirjain, iso kirjain, numero ja erikoismerkki (esim. ! tai ?).")
@@ -647,8 +687,11 @@
         const password = document.getElementById("auth-password").value;
         const channelName = document.getElementById("auth-channel").value.trim();
 
+        if (authMode === "newpassword") return saveNewPassword(password);
+
         if (authMode === "signup" && !channelName) return showAuthMessage(t("Anna kanavallesi nimi."), "");
         if (!/^\S+@\S+\.\S+$/.test(email)) return showAuthMessage(t("Anna kelvollinen sähköpostiosoite."), "");
+        if (authMode === "reset") return sendPasswordReset(email);
         if (password.length < MIN_PASSWORD_LENGTH) return showAuthMessage(t("Salasanassa pitää olla vähintään {count} merkkiä.", { count: MIN_PASSWORD_LENGTH }), "");
         if (authMode === "signup") {
             if (!passwordIsStrong(password)) return showAuthMessage(t("Salasanasta puuttuu vielä jotain. Katso lista salasanan alla."), "");
@@ -693,6 +736,39 @@
         }
 
         submitButton.disabled = false;
+    }
+
+    // Lähettää linkin, jolla salasanan voi vaihtaa. Viesti on sama, oli tiliä tai ei,
+    // jottei kukaan voi tällä selvittää, kenellä on tili.
+    async function sendPasswordReset(email) {
+        const submitButton = document.getElementById("auth-submit");
+        submitButton.disabled = true;
+        const { error } = await db.auth.resetPasswordForEmail(email, {
+            redirectTo: window.location.origin + window.location.pathname
+        });
+        submitButton.disabled = false;
+        if (error) {
+            showAuthMessage(translateAuthError(error), "");
+        } else {
+            showAuthMessage("", t("Jos osoitteella on tili, lähetimme siihen linkin salasanan vaihtamiseen."));
+        }
+    }
+
+    // Ajetaan, kun käyttäjä on avannut sähköpostin palautuslinkin
+    async function saveNewPassword(password) {
+        if (!passwordIsStrong(password)) {
+            return showAuthMessage(t("Salasanasta puuttuu vielä jotain. Katso lista salasanan alla."), "");
+        }
+        const submitButton = document.getElementById("auth-submit");
+        submitButton.disabled = true;
+        const { error } = await db.auth.updateUser({ password: password });
+        submitButton.disabled = false;
+        if (error) {
+            showAuthMessage(translateAuthError(error), "");
+        } else {
+            closeAuthModal();
+            showToast(t("Salasana vaihdettu."));
+        }
     }
 
     async function logOut() {
@@ -1062,7 +1138,10 @@
 
     let stopCurrentPlayer = function () { };
 
+    // Katselu lasketaan vain kirjautuneelle ja muun kuin oman videon katsojalle.
+    // Tietokanta tarkistaa saman ja laskee saman katsojan vain kerran päivässä.
     async function addView(video) {
+        if (!state.user || isOwnVideo(video)) return;
         video.views = (video.views || 0) + 1;
         document.querySelectorAll(`[data-views="${video.id}"]`).forEach(element => {
             element.textContent = formatCount(video.views);
@@ -1354,6 +1433,24 @@
         }
     }
 
+    // Ilmoitus tallentuu tietokantaan. Sen näkee vain ylläpito Supabasesta.
+    async function reportVideo(video) {
+        if (!requireLogin(t("Kirjaudu sisään ilmoittaaksesi videosta."))) return;
+        if (!video.isExample) {
+            const { error } = await db.from("reports").insert({ video_id: video.id, reporter_id: state.user.id });
+            if (error && error.code === "23505") {
+                showToast(t("Olet jo ilmoittanut tästä videosta."));
+                return;
+            }
+            if (error) {
+                console.error(error);
+                showToast(t("Ilmoitusta ei voitu lähettää."));
+                return;
+            }
+        }
+        showToast(t("Ilmoitus vastaanotettu. Moderaattori tarkistaa videon."));
+    }
+
     async function deleteVideo(video) {
         const { error } = await db.from("videos").delete().eq("id", video.id);
         if (error) {
@@ -1433,9 +1530,7 @@
 
         document.getElementById("share-button").addEventListener("click", shareCurrentPage);
 
-        document.getElementById("report-button").addEventListener("click", () => {
-            showToast(t("Ilmoitus vastaanotettu. Moderaattori tarkistaa videon."));
-        });
+        document.getElementById("report-button").addEventListener("click", () => reportVideo(video));
 
         // Poisto vaatii kaksi painallusta, ettei video poistu vahingossa
         const deleteElement = document.getElementById("delete-button");
@@ -1576,9 +1671,16 @@
         <label>${t("Kanavan väri")}<input id="profile-hue" type="range" min="0" max="359" value="${Number(profile.hue) || 0}"></label>
         <p class="error" id="profile-error" hidden></p>
         <div><button class="pill accent" type="submit">${t("Tallenna")}</button></div>
-      </form>`;
+      </form>
+
+      <section class="danger-zone">
+        <h2>${t("Poista tili")}</h2>
+        <p class="meta">${t("Poistaa pysyvästi tilisi, kanavasi, videosi, tykkäyksesi ja tilauksesi. Tätä ei voi perua.")}</p>
+        <button class="pill" id="delete-account-button">${t("Poista tili")}</button>
+      </section>`;
 
         document.getElementById("profile-form").addEventListener("submit", saveProfile);
+        document.getElementById("delete-account-button").addEventListener("click", deleteAccount);
     }
 
     async function saveProfile(event) {
@@ -1606,6 +1708,31 @@
         renderAccountArea();
         showToast(t("Profiili tallennettu."));
         window.location.hash = "c-" + state.user.id;
+    }
+
+
+    // Ensimmäinen painallus kysyy varmistuksen, toinen poistaa tilin
+    async function deleteAccount(event) {
+        const button = event.currentTarget;
+        if (!button.dataset.confirm) {
+            button.dataset.confirm = "yes";
+            button.classList.add("warn");
+            button.textContent = t("Vahvista: poista tili pysyvästi");
+            return;
+        }
+
+        button.disabled = true;
+        const { error } = await db.rpc("delete_own_account");
+        if (error) {
+            console.error(error);
+            button.disabled = false;
+            showToast(t("Tilin poisto epäonnistui. Yritä uudelleen."));
+            return;
+        }
+
+        await db.auth.signOut();
+        showToast(t("Tilisi ja kaikki tietosi on poistettu."));
+        window.location.hash = "";
     }
 
 
@@ -1688,13 +1815,13 @@
       <h1 class="page-title gradient-text">${t("Tietosuojaseloste")}</h1>
       <p class="meta intro">${t("Keräämme vain sen, mitä palvelun käyttö vaatii. Emme myy tietojasi emmekä näytä seurantaan perustuvia mainoksia.")}</p>
       <ol class="rules">
-        <li>${t("<b>Mitä tietoja tallennetaan.</b> Sähköpostiosoite, kanavan nimi, lataamasi videot, tykkäykset, tilaukset ja tipit sekä aika, jolloin hyväksyit säännöt.")}</li>
+        <li>${t("<b>Mitä tietoja tallennetaan.</b> Sähköpostiosoite, kanavan nimi, lataamasi videot, tykkäykset, tilaukset, tipit ja ilmoitukset, katsomasi videot päivän tarkkuudella (jotta katselut lasketaan reilusti) sekä aika, jolloin hyväksyit säännöt.")}</li>
         <li>${t("<b>Salasana.</b> Salasanasi salataan kirjautumispalvelussa. Kukaan, ei myöskään ylläpito, näe sitä.")}</li>
         <li>${t("<b>Miksi.</b> Tietoja käytetään vain tilisi ylläpitoon, videoiden näyttämiseen ja tekijöiden ansioiden laskemiseen.")}</li>
         <li>${t("<b>Missä tiedot ovat.</b> Tiedot säilytetään Supabase-palvelussa. Pääsy on rajattu niin, että voit muuttaa vain omia tietojasi.")}</li>
         <li>${t("<b>Maksut.</b> Kun rahansiirrot otetaan käyttöön, maksukortti- ja pankkitiedot käsittelee Stripe. Ne eivät tallennu Luomaan.")}</li>
         <li>${t("<b>Selaimeen tallennettava tieto.</b> Selaimesi muistaa valitsemasi vaalean tai tumman tilan, kielen ja kirjautumisesi. Seurantaevästeitä ei käytetä.")}</li>
-        <li>${t("<b>Oikeutesi.</b> Voit katsoa, korjata ja poistaa tietosi. Kanavan nimen voi muuttaa profiilisivulla ja videot voi poistaa itse. Koko tilin poistoa varten ota yhteyttä ylläpitoon.")}</li>
+        <li>${t("<b>Oikeutesi.</b> Voit katsoa, korjata ja poistaa tietosi. Kanavan nimen voi muuttaa profiilisivulla ja videot voi poistaa itse. Koko tilin voi poistaa profiilisivulla.")}</li>
       </ol>`;
     }
 
@@ -1876,6 +2003,14 @@
         document.getElementById("auth-form").addEventListener("submit", submitAuthForm);
         document.getElementById("auth-password").addEventListener("input", updatePasswordRules);
         document.getElementById("password-toggle").addEventListener("click", togglePasswordVisibility);
+        document.getElementById("forgot-button").addEventListener("click", () => {
+            setAuthMode("reset");
+            showAuthMessage("", "");
+        });
+        document.getElementById("back-to-login").addEventListener("click", () => {
+            setAuthMode("login");
+            showAuthMessage("", "");
+        });
         document.querySelectorAll("[data-auth-mode]").forEach(button => {
             button.addEventListener("click", () => {
                 setAuthMode(button.dataset.authMode);
@@ -1920,6 +2055,11 @@
         // Kun kirjautumistila muuttuu (sisään, ulos, sähköpostin vahvistus), haetaan tiedot uudelleen
         let lastUserId;
         db.auth.onAuthStateChange((event, session) => {
+            // Käyttäjä tuli sähköpostin palautuslinkistä: kysytään uusi salasana
+            if (event === "PASSWORD_RECOVERY") {
+                setTimeout(() => openAuthModal("newpassword"), 0);
+            }
+
             const user = session ? session.user : null;
             const userId = user ? user.id : null;
             if (userId === lastUserId) return;
